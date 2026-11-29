@@ -16,9 +16,18 @@ async function cycle(p, label) {
   const node=await main.evaluateHandle(el=>el);
   const values=await main.locator('input').evaluateAll(els=>els.map(e=>[e.value,e.checked]));
   const storage=await p.evaluate(()=>JSON.stringify({...localStorage}));
-  await p.locator('[data-workspace-focus]').first().click(); await waitMode(p,'focus');
+  const trigger = p.locator('[data-workspace-focus]').first();
+  const navBefore = await p.locator('[data-workspace-navigation]').filter({visible:true}).count();
+  assert.ok(navBefore > 0, `${label}: normal navigation visible`);
+  await trigger.click(); await waitMode(p,'focus');
+  assert.equal(await p.locator('[data-workspace-navigation]').filter({visible:true}).count(),0,
+    `${label}: concentration hides navigation`);
+  const exit = button(p,'Выйти из режима экрана NetOps');
+  assert.equal(await exit.isVisible(),true,`${label}: visible exit`);
   assert.equal(await main.evaluate((el,saved)=>el===saved,node),true,`${label}: persistent DOM`);
   await p.keyboard.press('Escape'); await waitMode(p,'window');
+  assert.equal(await trigger.evaluate(el=>el.ownerDocument.activeElement===el),true,`${label}: focus restored`);
+  assert.equal(await p.locator('[data-workspace-navigation]').filter({visible:true}).count(),navBefore);
   await p.locator('[data-workspace-fullscreen]').first().click();
   await p.waitForFunction(()=>['focus','fullscreen'].includes(document.documentElement.dataset.workspaceDisplay));
   await p.locator('[data-workspace-fullscreen]').first().click(); await waitMode(p,'window');
@@ -47,6 +56,24 @@ try {
    }),true,`header groups do not overlap ${width}`);
    await nav(p,'Тестирование');
    await cycle(p,`packet path ${width}/${dark}`);
+   if(width===390) {
+    await button(p,'Открыть меню').click();
+    const expanded = button(p,'Закрыть меню');
+    assert.equal(await expanded.isVisible(),true);
+    const trigger = p.locator('[data-workspace-focus]');
+    await trigger.click(); await waitMode(p,'focus');
+    assert.equal(await expanded.isVisible(),false);
+    const exit = button(p,'Выйти из режима экрана NetOps');
+    await exit.focus();
+    for(let i=0;i<12;i++) {
+     await p.keyboard.press('Tab');
+     assert.equal(await p.evaluate(()=>!!document.activeElement?.closest('[data-workspace-navigation]')),false);
+    }
+    await exit.click(); await waitMode(p,'window');
+    assert.equal(await trigger.evaluate(el=>el.ownerDocument.activeElement===el),true);
+    assert.equal(await expanded.isVisible(),true);
+    await expanded.click();
+   }
    if(await button(p,'Начать тестирование').first().isVisible()) await button(p,'Начать тестирование').first().click();
    if(await button(p,'Заменить попытку').isVisible()) await button(p,'Заменить попытку').click();
    await p.getByText(/^Вопрос \d+ из /).waitFor();
@@ -65,15 +92,25 @@ try {
    await p.locator('[data-workspace-focus]').click();await waitMode(p,'focus');
    await f.locator('[data-workspace-fullscreen]').filter({visible:true}).click();await waitMode(p,'window');
    assert.equal(await iframe.evaluate((el,saved)=>el.contentWindow===saved,ref),true,'iframe not reloaded');
-   await f.locator('[data-workspace-focus]').filter({visible:true}).click();await waitMode(p,'focus');
-   await f.locator('[data-workspace-focus]').filter({visible:true}).focus();await p.keyboard.press('Escape');await waitMode(p,'window');
+   const frameTrigger = f.locator('[data-workspace-focus]').filter({visible:true});
+   await frameTrigger.click();await waitMode(p,'focus');
+   await frameTrigger.focus();await p.keyboard.press('Escape');await waitMode(p,'window');
+   assert.equal(await frameTrigger.evaluate(el=>el.ownerDocument.activeElement===el),true,'iframe trigger restored');
    if(width===1440) {
     await p.locator('[data-workspace-focus]').click();
     await f.getByTitle('Открыть топологию на весь экран',{exact:true}).click();await waitMode(p,'window');
     await button(f,'Выйти (Esc)').waitFor();
     await p.keyboard.press('Escape');
     await button(f,'Выйти (Esc)').waitFor({state:'hidden'});
-    await f.getByTitle('Открыть топологию на весь экран',{exact:true}).click();
+    const mapOpener = f.getByTitle('Открыть топологию на весь экран',{exact:true});
+    await mapOpener.click();
+    await f.getByRole('button',{name:/^Сетевой инженер\s+\d+\/\d+$/}).first().click();
+    await button(f,'Открыть ключевой узел NET-05 · IP-адресация').click();
+    await f.getByRole('heading',{name:'IP-адресация',level:1,exact:true}).waitFor();
+    await button(f,'Каталог').click();
+    await mapOpener.waitFor();
+    assert.equal(await button(f,'Выйти (Esc)').isVisible(),false,'Academy local fullscreen stays closed');
+    await mapOpener.click();
     assert.equal(await p.locator('header > div').first().evaluate(el=>{
     const boxes=[...el.children].filter(x=>x.getClientRects().length&&getComputedStyle(x).display!=='none').map(x=>x.getBoundingClientRect());
     return boxes.every((box,i)=>i===0||box.left>=boxes[i-1].right-1);
