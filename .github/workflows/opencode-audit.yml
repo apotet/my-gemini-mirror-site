@@ -65,7 +65,7 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const {resolveRequest, auditTarget, reserveAttempt} = require('./scripts/opencode_control.cjs');
+            const {resolveRequest, auditTarget, verifyTarget, reserveAttempt} = require('./scripts/opencode_control.cjs');
             const request = resolveRequest(context, JSON.parse(process.env.INPUTS_JSON || '{}'),
               Number(process.env.GITHUB_RUN_ATTEMPT), process.env.TRIGGERING_ACTOR);
             if (!request) { core.setOutput('authorized', false); return; }
@@ -76,7 +76,17 @@ jobs:
             if (context.eventName !== 'workflow_dispatch' && !task.title.startsWith('[OPENCODE] '))
               throw new Error('Owner [OPENCODE] Issue required');
             if (request.provider !== 'zai-coding-plan') throw new Error('Coding Plan required');
-            const target = auditTarget(task.body, context.sha);
+            core.setOutput('authorized', true);
+            core.setOutput('issue', String(issue_number));
+            fs.mkdirSync('opencode-report', {recursive: true});
+            fs.writeFileSync('opencode-report/result.json', JSON.stringify({status: 'failed',
+              summary: 'UNVERIFIED: preparation did not finish; model not started.'}));
+            const target = auditTarget(task.body, context.sha, `${owner}/${repo}`);
+            const baseSha = await verifyTarget(github, target);
+            core.setOutput('repository', target.repository || `${owner}/${repo}`);
+            core.setOutput('tree', target.tree || '');
+            core.setOutput('ref', target.ref || target.sha);
+            core.setOutput('base', baseSha || '');
             core.setOutput('sha', target.sha);
             core.setOutput('source', target.source);
             await reserveAttempt(github, {owner, repo, issue_number}, request.paid,
@@ -110,7 +120,7 @@ jobs:
               fs.writeFileSync('opencode-prompt.txt', packet);
               return;
             }
-            const files = ['docs/STATE.md', 'docs/LEARNING_CONTENT_STANDARD.md', 'docs/DEVELOPMENT_WORKFLOW.md'];
+            const files = ['docs/STATE.md', 'docs/LEARNING_CONTENT_STANDARD.md', 'docs/DEVELOPMENT_WORKFLOW.md'].filter(p => fs.existsSync(p));
             const contextText = files.map(p => `\nFILE ${p}\n${fs.readFileSync(p, 'utf8')}`).join('\n');
             const prompt = 'Audit only. Read files, search and inspect the repository with native read/glob/grep/list tools. Do not edit, execute shell commands, delegate, merge or deploy. '
               + 'Independently inspect the checkout for evidence relevant to the task; report file paths and lines. Report missing evidence rather than invent findings. '
@@ -118,12 +128,13 @@ jobs:
               + JSON.stringify({title: task.title, body: task.body}) + contextText;
             if (Buffer.byteLength(prompt) > 90000) throw new Error('Task context too large');
             fs.writeFileSync('opencode-prompt.txt', prompt);
-      - name: Checkout audit target from this repository
+      - name: Checkout allowlisted audit target (data only)
         if: steps.prepare.outputs.authorized == 'true'
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.repository }}
+          repository: ${{ steps.prepare.outputs.repository }}
           ref: ${{ steps.prepare.outputs.sha }}
+          fetch-depth: 0 # PR comparison base and historical evidence, never executed
           path: audit-target
           persist-credentials: false
       - name: Verify checkout and run credential-free preflight
@@ -132,9 +143,12 @@ jobs:
         run: |
           args=()
           if [ "$AUDIT_PACKET" = true ]; then args+=(--packet); fi
-          python3 scripts/opencode_audit.py --provider "$PROVIDER" --model "$MODEL" --repo audit-target --expected-sha "$AUDIT_SHA" --source "$AUDIT_SOURCE" "${args[@]}" --output "$RUNNER_TEMP/opencode-preflight"
-          if [ "$AUDIT_LIVE" = false ]; then cp -r "$RUNNER_TEMP/opencode-preflight" opencode-report; fi
+          python3 scripts/opencode_audit.py --provider "$PROVIDER" --model "$MODEL" --repo audit-target --expected-sha "$AUDIT_SHA" --expected-repository "$AUDIT_REPOSITORY" --expected-tree "$AUDIT_TREE" --expected-ref "$AUDIT_REF" --base-sha "$AUDIT_BASE" --source "$AUDIT_SOURCE" "${args[@]}" --output opencode-report
         env:
+          AUDIT_REPOSITORY: ${{ steps.prepare.outputs.repository }}
+          AUDIT_TREE: ${{ steps.prepare.outputs.tree }}
+          AUDIT_REF: ${{ steps.prepare.outputs.ref }}
+          AUDIT_BASE: ${{ steps.prepare.outputs.base }}
           AUDIT_SHA: ${{ steps.prepare.outputs.sha }}
           AUDIT_PACKET: ${{ steps.prepare.outputs.packet }}
           AUDIT_SOURCE: ${{ steps.prepare.outputs.source }}
@@ -165,6 +179,10 @@ jobs:
       - name: Single paid audit via official OpenCode
         if: ${{ steps.preflight.outcome == 'success' && steps.prepare.outputs.paid == 'true' }}
         env:
+          AUDIT_REPOSITORY: ${{ steps.prepare.outputs.repository }}
+          AUDIT_TREE: ${{ steps.prepare.outputs.tree }}
+          AUDIT_REF: ${{ steps.prepare.outputs.ref }}
+          AUDIT_BASE: ${{ steps.prepare.outputs.base }}
           AUDIT_SHA: ${{ steps.prepare.outputs.sha }}
           AUDIT_PACKET: ${{ steps.prepare.outputs.packet }}
           AUDIT_SOURCE: ${{ steps.prepare.outputs.source }}
@@ -175,7 +193,7 @@ jobs:
         run: |
           args=()
           if [ "$AUDIT_PACKET" = true ]; then args+=(--packet); fi
-          python3 scripts/opencode_audit.py --paid --catalog "$RUNNER_TEMP/opencode-models.json" --catalog-sha256 "$CATALOG_SHA256" --provider "$PROVIDER" --model "$MODEL" --repo audit-target --expected-sha "$AUDIT_SHA" --source "$AUDIT_SOURCE" "${args[@]}"
+          python3 scripts/opencode_audit.py --paid --catalog "$RUNNER_TEMP/opencode-models.json" --catalog-sha256 "$CATALOG_SHA256" --provider "$PROVIDER" --model "$MODEL" --repo audit-target --expected-sha "$AUDIT_SHA" --expected-repository "$AUDIT_REPOSITORY" --expected-tree "$AUDIT_TREE" --expected-ref "$AUDIT_REF" --base-sha "$AUDIT_BASE" --source "$AUDIT_SOURCE" "${args[@]}"
       - name: Publish audit artifact
         id: archive
         if: always()

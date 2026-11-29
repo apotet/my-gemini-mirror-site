@@ -1,0 +1,47 @@
+{
+  "status": "dry_run",
+  "model_started": false,
+  "identity": {
+    "repository": "apotet/netops-academy",
+    "ref": "refs/pull/4/head",
+    "sha": "73522acdb50b5656664235f39b7894ff3043327d",
+    "tree": "69bcf42936cd898a921648aadce591e4a625f39a",
+    "base": "1948ef211a62129227436a188a0e40fa1b5b6c60",
+    "pr": 4,
+    "paths": [
+      "src/engine",
+      "src/contracts",
+      "src/demo",
+      "tests",
+      "docs/progress-compatibility.md",
+      "src/App.tsx"
+    ],
+    "adapter": "zai-coding-plan",
+    "task": "Exact snapshot dry-run; no model"
+  },
+  "files": [
+    "docs/progress-compatibility.md",
+    "src/App.tsx",
+    "src/contracts/catalog.ts",
+    "src/contracts/index.ts",
+    "src/contracts/progress.ts",
+    "src/contracts/types.ts",
+    "src/demo/ipDemoModule.ts",
+    "src/engine/index.ts",
+    "src/engine/module.ts",
+    "src/engine/navigation.ts",
+    "src/engine/progress-journal.ts",
+    "src/engine/storage.ts",
+    "tests/academy-engine.test.mjs",
+    "tests/contracts.test.mjs",
+    "tests/demo-module.test.mjs",
+    "tests/laboratory-plan.test.mjs",
+    "tests/progress-journal.test.mjs",
+    "tests/telegram-event.test.mjs",
+    "tests/workflow.test.mjs"
+  ],
+  "source_bytes": 114776,
+  "diff_bytes": 29069,
+  "materialization": "sparse checkout, exact hash-verified API Git objects",
+  "remote_identity_check": "passed using freshly fetched GitHub API responses"
+}

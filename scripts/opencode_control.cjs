@@ -8,7 +8,7 @@ const MARKER = '<!-- opencode-paid-attempt-v1 -->';
 
 function resolveRequest(context, inputs = {}, attempt = 1, triggeringActor = context.actor) {
   const {owner, repo} = context.repo;
-  if (owner !== 'apotet' || repo !== 'my-gemini-mirror-site' ||
+  if (owner !== 'apotet' || !['my-gemini-mirror-site', 'netops-academy'].includes(repo) ||
       context.actor !== 'apotet' || triggeringActor !== 'apotet' ||
       context.ref !== 'refs/heads/main' || attempt !== 1) return null;
   const p = context.payload;
@@ -41,7 +41,32 @@ function resolveRequest(context, inputs = {}, attempt = 1, triggeringActor = con
   return request;
 }
 
-function auditTarget(body, mainSha) {
+const REPOSITORIES = new Set(['apotet/my-gemini-mirror-site', 'apotet/netops-academy']);
+function auditTarget(body, mainSha, repository = 'apotet/my-gemini-mirror-site') {
+  if (!REPOSITORIES.has(repository)) throw new Error('Repository not allowed');
+  const lines = (body || '').split(/\r?\n/);
+  if (lines.some(line => /^\s*Audit-(Repository|Ref|Tree|PR)\b/i.test(line))) {
+    const field = (name, pattern, required = true) => {
+      const rows = lines.filter(line => new RegExp('^\\s*Audit-' + name + '\\b', 'i').test(line));
+      if (!required && !rows.length) return '';
+      const match = rows.length === 1 && new RegExp('^Audit-' + name + ': (' + pattern + ')$').exec(rows[0]);
+      if (!match) throw new Error('Invalid Audit-' + name);
+      return match[1];
+    };
+    const repo = field('Repository', 'apotet/[a-z-]+');
+    if (!REPOSITORIES.has(repo)) throw new Error('Repository not allowed');
+    const sha = field('SHA', '[a-f0-9]{40}');
+    const tree = field('Tree', '[a-f0-9]{40}');
+    const ref = field('Ref', '(?:refs/heads/[a-zA-Z0-9_./-]+|refs/pull/[1-9][0-9]*/head|[a-f0-9]{40})');
+    if (ref.includes('..') || ref.endsWith('/') || ref.includes('//')) throw new Error('Invalid Audit-Ref');
+    const pr = field('PR', '[1-9][0-9]*', false);
+    if (ref.startsWith('refs/pull/') && ref !== `refs/pull/${pr}/head`) throw new Error('Audit-PR must match ref');
+    return {repository: repo, sha, tree, ref, pr, source: ''};
+  }
+  // A foreign URL in prose must never silently audit this repository again (#615).
+  for (const match of (body || '').matchAll(/github\.com\/([\w.-]+\/[\w.-]+)/g)) {
+    if (match[1] !== repository) throw new Error('Cross-repository task requires exact Audit-Repository/Ref/SHA/Tree metadata');
+  }
   const values = name => (body || '').split(/\r?\n/)
     .filter(line => new RegExp('^\\s*' + name + '\\b', 'i').test(line));
   const shas = values('Audit-SHA'), sources = values('Audit-Source');
@@ -53,6 +78,21 @@ function auditTarget(body, mainSha) {
   const source = sources.length === 1 && /^Audit-Source: ((?:[\w-]+\/)*[\w.-]+\.json)$/.exec(sources[0]);
   if (!sha || !source) throw new Error('Invalid or missing Audit-SHA / Audit-Source metadata');
   return {sha: sha[1], source: source[1]};
+}
+
+async function verifyTarget(github, target) {
+  if (!target.repository) return; // legacy same-repository packet route
+  if (!REPOSITORIES.has(target.repository)) throw new Error('Repository not allowed');
+  const [owner, repo] = target.repository.split('/');
+  const {data: commit} = await github.rest.repos.getCommit({owner, repo, ref: target.ref});
+  if (commit.sha !== target.sha || commit.commit.tree.sha !== target.tree)
+    throw new Error('Target ref/SHA/tree mismatch; model not started');
+  if (target.pr) {
+    const {data: pr} = await github.rest.pulls.get({owner, repo, pull_number: Number(target.pr)});
+    if (pr.head.repo?.full_name !== target.repository || pr.head.sha !== target.sha)
+      throw new Error('PR head changed or fork target rejected');
+    return pr.base.sha;
+  }
 }
 
 async function reserveAttempt(github, params, paid, runUrl) {
@@ -81,4 +121,4 @@ async function publishAuditResult(github, params, result, usage, artifactUrl, ru
     `Archive: ${archive}\nRun: ${runUrl}\nCompletion is model-declared, not independent validation. Incomplete/failed/interrupted results must not be treated as a completed audit. No automatic retry.`;
   await github.rest.issues.createComment({...params, body});
 }
-module.exports = {resolveRequest, auditTarget, reserveAttempt, publishAuditResult};
+module.exports = {resolveRequest, auditTarget, verifyTarget, reserveAttempt, publishAuditResult};

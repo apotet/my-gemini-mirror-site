@@ -1,0 +1,55 @@
+name: Central Coding Plan audit
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Owner-authored hub Issue containing exact Central-Audit JSON
+        required: true
+        type: string
+      live:
+        description: Authorize ONE Coding Plan model request (no retry)
+        type: boolean
+        default: false
+      ci_terms_confirmed:
+        description: Owner confirms Coding Plan permits this CI use
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: opencode-coding-plan-single-project
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: >-
+      github.repository == 'apotet/my-gemini-mirror-site' &&
+      github.actor == 'apotet' && github.triggering_actor == 'apotet' &&
+      github.event.sender.id == 332418397 &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Public target checkout and dry-run (no model key or target execution)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/central_audit.py prepare
+      - name: Single centrally authenticated model call
+        if: inputs.live && inputs.ci_terms_confirmed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZHIPU_API_KEY: ${{ secrets.ZAI_CODING_API_KEY }}
+        run: python3 scripts/central_audit.py run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: central-audit-${{ github.run_id }}
+          path: central-report/
+          if-no-files-found: ignore
+          retention-days: 7
