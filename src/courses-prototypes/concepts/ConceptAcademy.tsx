@@ -662,7 +662,10 @@ export const ConceptAcademy: React.FC<ConceptSharedProps> = ({
             )}
             <button
               type="button"
-              onClick={() => onOpenCourse('ip-addressing')}
+              onClick={() => {
+                setIsFullscreen(false);
+                onOpenCourse('ip-addressing');
+              }}
               className={`w-full min-h-[42px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors ${
                 mapMode === 'evolution'
                   ? 'border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
