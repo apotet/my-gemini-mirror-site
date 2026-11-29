@@ -3,6 +3,7 @@
 .workspace-display-controls button:hover, .workspace-display-controls button[aria-pressed='true'] { background: rgb(14 165 233 / .15); }
 .workspace-display-controls button:focus-visible { outline: 2px solid #0ea5e9; outline-offset: 2px; }
 html[data-workspace-display='focus'], html[data-workspace-display='fullscreen'] { min-height: 100%; }
+html[data-workspace-display='focus'] [data-workspace-navigation],
 html[data-workspace-display='focus'] #root > div > footer,
 html[data-workspace-display='fullscreen'] #root > div > footer { display: none; }
 html[data-workspace-display='focus'] #root > div > main,
