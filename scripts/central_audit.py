@@ -20,6 +20,37 @@ MAX_SOURCE = 450_000
 SHA = re.compile(r'[a-f0-9]{40}')
 
 
+# Safe diagnostic state: names are fixed by trusted code, never exception messages.
+STAGE = 'startup'
+MODEL_MAY_HAVE_STARTED = False
+
+
+def record_failure(exc, output=Path('central-report')):
+    category = ('http' if isinstance(exc, urllib.error.HTTPError) else
+                'git' if isinstance(exc, subprocess.CalledProcessError) else
+                'timeout' if isinstance(exc, TimeoutError) else
+                'validation' if isinstance(exc, ValueError) else
+                'io' if isinstance(exc, OSError) else 'internal')
+    failure = {'status': 'failed', 'stage': STAGE, 'error_category': category,
+               'model_started': 'unknown' if MODEL_MAY_HAVE_STARTED else False,
+               'note': 'UNVERIFIED: stopped; no automatic retry. No raw exception details archived.'}
+    if isinstance(exc, urllib.error.HTTPError) and type(exc.code) is int and 100 <= exc.code <= 599:
+        failure['http_status'] = exc.code
+    output.mkdir(exist_ok=True)
+    path = output / 'result.json'
+    try:
+        previous = json.loads(path.read_text())
+    except (OSError, ValueError):
+        previous = {}
+    # Preserve an actual sanitized model report, including its incomplete verdict.
+    # Replace a preparation dry_run when the live invocation subsequently fails.
+    if previous.get('status') in ('completed', 'incomplete'):
+        previous['runner_failure'] = failure
+        failure = previous
+    path.write_text(json.dumps(failure, ensure_ascii=False, indent=2) + '\n')
+    return failure
+
+
 def require(ok, message):
     if not ok:
         raise ValueError(message)
@@ -190,6 +221,8 @@ def model_request(bundle, key, send=None):
 
 
 def main():
+    global STAGE, MODEL_MAY_HAVE_STARTED
+    STAGE, MODEL_MAY_HAVE_STARTED = 'owner_authorization', False
     parser = argparse.ArgumentParser()
     parser.add_argument('mode', choices=['validate', 'prepare', 'run'])
     args = parser.parse_args()
@@ -200,10 +233,13 @@ def main():
     require(re.fullmatch(r'[1-9][0-9]*', issue), 'Invalid owner task Issue')
     host_token = os.environ.get('GH_TOKEN', '')
     host = lambda path, **kw: api(path, host_token, **kw)
+    STAGE = 'task_fetch'
     task = host(f'/repos/{HOST}/issues/{issue}')
+    STAGE = 'task_parse'
     allowed = json.loads(Path('config/central-audit-repositories.json').read_text())
     spec = parse_task(task, allowed)
     # All current targets are public: never rely on host GITHUB_TOKEN for foreign access.
+    STAGE = 'target_verify'
     verify_remote(spec, api)
     report = Path('central-report')
     report.mkdir(exist_ok=True)
@@ -213,13 +249,16 @@ def main():
         return
     repo = Path(os.environ['RUNNER_TEMP']) / 'central-target'
     if args.mode == 'prepare':
+        STAGE = 'checkout'
         repo.mkdir()  # A reused checkout fails closed.
         git(repo, 'init', '--quiet')
         git(repo, 'remote', 'add', 'origin', f"https://github.com/{spec['repository']}.git")
         git(repo, 'fetch', '--quiet', '--no-tags', 'origin', spec['sha'], spec['base'])
         git(repo, 'checkout', '--quiet', '--detach', spec['sha'])
+    STAGE = 'snapshot'
     bundle = snapshot(spec, repo)
     if args.mode == 'prepare':
+        STAGE = 'seal_checkout'
         for directory, dirs, names in os.walk(repo, followlinks=False):
             for name in names:
                 path = Path(directory) / name
@@ -232,16 +271,22 @@ def main():
         (report / 'snapshot.json').write_text(json.dumps({'sha256': digest, 'files': [f['path'] for f in bundle['files']]}))
         (report / 'result.json').write_text(json.dumps({'status': 'dry_run', 'model_started': False}))
         return
+    STAGE = 'seal_compare'
     expected = json.loads((report / 'snapshot.json').read_text())['sha256']
     require(digest == expected, 'Task/source changed since preflight')
+    STAGE = 'live_authorization'
     require(inputs.get('live') == 'true' and inputs.get('ci_terms_confirmed') == 'true',
             'One live attempt and CI terms confirmation required')
+    STAGE = 'target_reverify'
     verify_remote(spec, api)  # Last remote check before reservation/model call.
     run_url = f"https://github.com/{HOST}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    STAGE = 'reservation'
     reserve(host, issue, run_url)
     (report / 'result.json').write_text(json.dumps({'status': 'interrupted', 'model_started': 'unknown',
                                                   'note': 'Reserved; uncertain outcome; never retry.'}))
+    STAGE, MODEL_MAY_HAVE_STARTED = 'model_request', True
     result = model_request(bundle, os.environ.get('ZHIPU_API_KEY', ''))
+    STAGE = 'result_write'
     (report / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=2))
     require(result['status'] == 'completed', 'Incomplete audit; inspect report; no retry')
 
@@ -249,7 +294,11 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except Exception:
+    except Exception as exc:
         # Exceptions may contain HTTP bodies, credentials or source; never log them.
-        print('UNVERIFIED: central audit stopped. Inspect safe artifacts; no automatic retry.')
+        try:
+            record_failure(exc)
+        except Exception:
+            pass  # Even a filesystem failure must never print raw exception details.
+        print('UNVERIFIED: central audit stopped at stage ' + STAGE + '; no automatic retry.')
         raise SystemExit(1)

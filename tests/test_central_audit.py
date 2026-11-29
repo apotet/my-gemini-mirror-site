@@ -187,6 +187,40 @@ class HubTests(unittest.TestCase):
                 hub.snapshot({**self.spec, 'repository': hub.HOST, 'sha': sha, 'tree': tree,
                               'base': sha, 'paths': ['source']}, repo)
 
+    def test_failure_replaces_stale_dry_run_without_secret_details(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            (output / 'result.json').write_text('{"status":"dry_run","model_started":false}')
+            error = hub.urllib.error.HTTPError('https://secret-url', 403, 'secret-message',
+                                               {'Authorization': 'secret-header'}, None)
+            with patch.object(hub, 'STAGE', 'target_reverify'), patch.object(hub, 'MODEL_MAY_HAVE_STARTED', False):
+                result = hub.record_failure(error, output)
+            self.assertEqual(result['status'], 'failed')
+            self.assertEqual(result['stage'], 'target_reverify')
+            self.assertEqual(result['http_status'], 403)
+            self.assertIs(result['model_started'], False)
+            self.assertNotIn('secret', (output / 'result.json').read_text())
+
+    def test_model_transport_failure_stays_uncertain(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.object(hub, 'STAGE', 'model_request'), patch.object(hub, 'MODEL_MAY_HAVE_STARTED', True):
+                result = hub.record_failure(TimeoutError('credential-canary'), Path(temp))
+            self.assertEqual(result['model_started'], 'unknown')
+            self.assertEqual(result['error_category'], 'timeout')
+            self.assertNotIn('credential-canary', json.dumps(result))
+
+    def test_preserve_real_incomplete_report_on_runner_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            previous = {'status': 'incomplete', 'report': 'REVIEW; dynamic checks UNVERIFIED', 'usage': {'total_tokens': 10}}
+            (output / 'result.json').write_text(json.dumps(previous))
+            with patch.object(hub, 'STAGE', 'result_write'):
+                result = hub.record_failure(ValueError('untrusted text'), output)
+            self.assertEqual(result['status'], 'incomplete')
+            self.assertEqual(result['report'], previous['report'])
+            self.assertEqual(result['usage'], previous['usage'])
+            self.assertNotIn('untrusted text', json.dumps(result))
+
 
 if __name__ == '__main__':
     unittest.main()
