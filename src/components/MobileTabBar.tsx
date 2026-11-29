@@ -22,7 +22,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({ activeTab, onTabChan
   };
 
   return (
-    <nav
+    <nav data-workspace-navigation
       className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white/95 dark:bg-[#07111f]/96 backdrop-blur-2xl border-t border-slate-200 dark:border-cyan-500/20 px-1 sm:px-3 pt-1 pb-2 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_-8px_24px_rgba(0,0,0,0.6)] select-none transition-colors"
       style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0.5rem))' }}
     >
