@@ -102,3 +102,27 @@ test('audit target defaults to main and accepts only complete pinned metadata', 
     assert.throws(() => auditTarget(body, main), /Audit-SHA/);
   }
 });
+
+test('exact cross-repository targets reject ambiguity and validate live PR identity', async () => {
+  const {auditTarget, verifyTarget} = require('../scripts/opencode_control.cjs');
+  const sha = 'a'.repeat(40), tree = 'b'.repeat(40);
+  const body = `Audit-Repository: apotet/netops-academy\nAudit-Ref: refs/pull/4/head\nAudit-PR: 4\nAudit-SHA: ${sha}\nAudit-Tree: ${tree}`;
+  const target = auditTarget(body, 'c'.repeat(40));
+  assert.equal(target.repository, 'apotet/netops-academy');
+  for (const invalid of [body.replace('netops-academy', 'evil'), body.replace(tree, 'main'),
+    body.replace('Audit-PR: 4', 'Audit-PR: 5'), body + '\nAudit-SHA: ' + sha,
+    body.replace('Audit-Tree:', 'Tree:'), 'Audit https://github.com/apotet/netops-academy/pull/4']) {
+    assert.throws(() => auditTarget(invalid, sha));
+  }
+  const api = {rest: {repos: {getCommit: async () => ({data: {sha, commit: {tree: {sha: tree}}}})},
+    pulls: {get: async () => ({data: {head: {sha, repo: {full_name: target.repository}}, base: {sha: 'd'.repeat(40)}}})}}};
+  assert.equal(await verifyTarget(api, target), 'd'.repeat(40));
+  await assert.rejects(verifyTarget(api, {...target, sha: 'e'.repeat(40)}), /mismatch/);
+  api.rest.pulls.get = async () => ({data: {head: {sha, repo: {full_name: 'fork/academy'}}}});
+  await assert.rejects(verifyTarget(api, target), /fork/);
+  const c = context('/opencode run zai-coding-plan glm-5.4 confirm-ci-terms');
+  c.repo.repo = 'netops-academy';
+  assert.equal(resolveRequest(c).paid, true);
+  c.ref = 'refs/heads/develop';
+  assert.equal(resolveRequest(c), null);
+});

@@ -1,0 +1,26 @@
+{
+  "status": "dry_run",
+  "model_started": false,
+  "identity": {
+    "repository": "apotet/my-gemini-mirror-site",
+    "ref": "refs/heads/main",
+    "sha": "ab939930ca76ef41b42b07326cb76a8ac662ec10",
+    "tree": "17abd4c75ef4f39ca9533fa2df1c3340957f527d",
+    "base": "ab939930ca76ef41b42b07326cb76a8ac662ec10",
+    "pr": 0,
+    "paths": [
+      "scripts/opencode_control.cjs",
+      "scripts/opencode_audit.py"
+    ],
+    "adapter": "zai-coding-plan",
+    "task": "Exact snapshot dry-run; no model"
+  },
+  "files": [
+    "scripts/opencode_audit.py",
+    "scripts/opencode_control.cjs"
+  ],
+  "source_bytes": 29423,
+  "diff_bytes": 0,
+  "materialization": "sparse checkout, exact hash-verified API Git objects",
+  "remote_identity_check": "passed using freshly fetched GitHub API responses"
+}
