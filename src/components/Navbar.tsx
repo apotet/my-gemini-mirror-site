@@ -58,13 +58,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => handleTabClick('exam')}
             type="button"
+            data-workspace-navigation
             className="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer group min-w-0"
           >
             <NetOpsLogo />
           </button>
         </div>
 
-        <nav className="hidden xl:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900/60 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <nav data-workspace-navigation className="hidden xl:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900/60 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id || (tab.id === 'theory' && activeTab === 'osi');
             return (
@@ -120,6 +121,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             className="xl:hidden p-2 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center cursor-pointer"
             aria-label={mobileMenuOpen ? "Закрыть меню" : "Открыть меню"}
+            data-workspace-navigation
             aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -128,7 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {mobileMenuOpen && (
-        <div className="xl:hidden p-4 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#07111f]/98 backdrop-blur-2xl space-y-3 shadow-2xl">
+        <div data-workspace-navigation className="xl:hidden p-4 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#07111f]/98 backdrop-blur-2xl space-y-3 shadow-2xl">
           <div className="space-y-1.5">
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id || (tab.id === 'theory' && activeTab === 'osi');
