@@ -201,7 +201,7 @@ def save_result(out, report, result):
                       + '\n' + result['reason'] + '\n\n' + (result.get('final_response') or result['summary']) + '\n')
 
 
-def verify_checkout(repo, expected_sha, source):
+def verify_checkout(repo, expected_sha, source, repository='', tree='', ref='', base_sha=''):
     if not re.fullmatch(r'[0-9a-f]{40}', expected_sha):
         raise RuntimeError('Invalid audit SHA')
     if not (repo / '.git').is_dir():
@@ -210,6 +210,24 @@ def verify_checkout(repo, expected_sha, source):
                                    cwd=repo, text=True).strip()
     if head != expected_sha or not (repo / '.git' / 'HEAD').read_text().startswith(head + '\n'):
         raise RuntimeError('Audit checkout must be detached at the requested SHA')
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=repo, text=True).strip()
+    evidence = {'sha': head, 'tree': git('rev-parse', 'HEAD^{tree}'),
+                'origin': git('remote', 'get-url', 'origin') if repository else '', 'ref': ref}
+    if repository:
+        if repository not in ('apotet/my-gemini-mirror-site', 'apotet/netops-academy'):
+            raise RuntimeError('Repository not allowed')
+        if evidence['origin'] not in (f'https://github.com/{repository}', f'https://github.com/{repository}.git'):
+            raise RuntimeError('Audit repository mismatch')
+    if tree and (not re.fullmatch(r'[0-9a-f]{40}', tree) or evidence['tree'] != tree):
+        raise RuntimeError('Audit tree mismatch')
+    if git('status', '--porcelain', '--untracked-files=all'):
+        raise RuntimeError('Audit checkout is dirty')
+    evidence['repository'] = repository
+    if base_sha:
+        if not re.fullmatch(r'[0-9a-f]{40}', base_sha):
+            raise RuntimeError('Invalid comparison base SHA')
+        evidence['base_sha'] = git('rev-parse', '--verify', base_sha + '^{commit}')
     if source:
         if not re.fullmatch(r'(?:[\w-]+/)*[\w.-]+\.json', source, re.ASCII):
             raise RuntimeError('Invalid audit source path')
@@ -222,6 +240,7 @@ def verify_checkout(repo, expected_sha, source):
             raise RuntimeError('Required audit source is not a tracked regular file')
         json.loads(path.read_text(encoding='utf-8'))
     print(f'Verified detached audit HEAD: {head}; source: {source or "(default checkout)"}')
+    return evidence
 
 
 PACKET_MAX_BYTES = 150_000
@@ -315,12 +334,29 @@ def main():
     p.add_argument('--packet', action='store_true')
     p.add_argument('--expected-sha')
     p.add_argument('--source', default='')
+    p.add_argument('--expected-repository', default='')
+    p.add_argument('--expected-tree', default='')
+    p.add_argument('--expected-ref', default='')
+    p.add_argument('--base-sha', default='')
     p.add_argument('--catalog', type=Path)
     p.add_argument('--catalog-sha256', default='')
     args = p.parse_args()
     repo = Path(args.repo).resolve()
-    if args.expected_sha is not None or args.source:
-        verify_checkout(repo, args.expected_sha or '', args.source)
+    out = Path(args.output).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    try:
+        if args.expected_sha is not None or args.source or args.expected_repository or args.expected_tree:
+            evidence = verify_checkout(repo, args.expected_sha or '', args.source,
+                                       args.expected_repository, args.expected_tree, args.expected_ref, args.base_sha)
+            (out / 'checkout.json').write_text(json.dumps(evidence, indent=2) + '\n')
+            if args.base_sha:
+                diff = subprocess.check_output(['git', 'diff', '--no-ext-diff', '--no-textconv',
+                                                args.base_sha + '...' + args.expected_sha], cwd=repo)
+                (out / 'target.diff').write_bytes(diff)
+    except (RuntimeError, subprocess.CalledProcessError) as exc:
+        (out / 'result.json').write_text(json.dumps({'status': 'failed', 'reason': str(exc),
+            'summary': 'UNVERIFIED: checkout preflight failed; model not started.'}) + '\n')
+        raise
     expected_ids = None
     if args.packet:
         if args.provider != 'zai-coding-plan' or not args.expected_sha or not args.source:
@@ -377,7 +413,11 @@ def main():
             cfg['permission']['external_directory'] = {str(repo / '**'): 'allow'}
             prompt = (f'Audit checkout at {repo} (HEAD {args.expected_sha}). '
                       'Use absolute paths under this directory for all repository reads. '
+                      + 'Checkout identity was verified by the trusted runner before this call. '
+                      + (f'PR diff evidence: {out / "target.diff"}. ' if args.base_sha else '')
                       + (f'Start with {repo / args.source}. ' if args.source else '') + prompt)
+            if args.base_sha:
+                cfg['permission']['external_directory'][str(out / 'target.diff')] = 'allow'
         (root / 'opencode.json').write_text(json.dumps(cfg))
         env = {k: os.environ[k] for k in ('PATH', 'LANG') if k in os.environ}
         env.update(HOME=temp, XDG_CONFIG_HOME=f'{temp}/config',
