@@ -4,6 +4,52 @@ export type AcademyTierId = 'foundation' | 'core' | 'routing_services' | 'advanc
 
 export type AccessFormat = 'open' | 'pro_lab';
 
+export type CareerCategoryId = 'core' | 'growth' | 'specialization' | 'adjacent';
+
+export interface AcademyTierMeta {
+  id: Exclude<AcademyTierId, 'crosscutting'>;
+  number: string;
+  title: string;
+  shortTitle: string;
+  securityFocus: string;
+  diagnosticsFocus: string;
+}
+
+export const ACADEMY_TIERS: AcademyTierMeta[] = [
+  {
+    id: 'foundation',
+    number: '01',
+    title: 'Фундамент и ОС',
+    shortTitle: 'Фундамент',
+    securityFocus: 'Физический доступ, SSH вместо Telnet, права и nftables в Linux',
+    diagnosticsFocus: 'Кабель-тестер, оптический бюджет, ip/ss/ping, проверка линка',
+  },
+  {
+    id: 'core',
+    number: '02',
+    title: 'Ядро протоколов',
+    shortTitle: 'Ядро L2–L4',
+    securityFocus: 'Port Security, DHCP Snooping, DAI, защита STP и VLAN-сегментация',
+    diagnosticsFocus: 'Таблицы MAC/ARP, Wireshark, tcpdump, анализ TCP-ретрансмиссий',
+  },
+  {
+    id: 'routing_services',
+    number: '03',
+    title: 'Маршруты и сервисы',
+    shortTitle: 'Маршруты и сервисы',
+    securityFocus: 'ACL, Stateful Firewall, IPSec/WireGuard, RPKI, WPA3-Enterprise / 802.1X',
+    diagnosticsFocus: 'traceroute/mtr, таблицы OSPF/BGP, dig/DNS, качество голоса и радиоэфир',
+  },
+  {
+    id: 'advanced',
+    number: '04',
+    title: 'Масштаб и среды',
+    shortTitle: 'Масштаб и среды',
+    securityFocus: 'Zero Trust, облачные Security Groups, аудит IaC, IDMZ (IEC 62443)',
+    diagnosticsFocus: 'Streaming Telemetry (gNMI), NetFlow, Prometheus, RCA и SLO',
+  },
+];
+
 export interface AcademyNode {
   id: string;
   code: string;
@@ -19,50 +65,85 @@ export interface AcademyNode {
   accessLabel: string;
   prerequisites: string[];
   outcomes: string[];
-  /** Demonstration mastery state in the 'active' learner profile (60% progress) */
+  /** Demonstration mastery state in the 'active' learner profile */
   activeMastery: MasteryStatus;
-  /** Optional cross-cutting stage annotations for Security & Diagnostics */
+  /** Per-node security practice shown when Security Companion Lens is active */
+  securityNote: string;
+  /** Per-node diagnostic practice shown when Diagnostics Companion Lens is active */
+  diagnosticsNote: string;
+  /** Optional cross-cutting stage annotations for SEC-X & OPS-X */
   crosscuttingStages?: string[];
-  /** Node center position in the 1180x610 SVG blueprint coordinate system */
-  mapPos: { x: number; y: number };
-  /** True when this node maps directly to the full interactive IP-Addressing course */
+  /** Coordinates in the clean 940x480 Core Map viewBox (zero clipping, generous spacing) */
+  corePos: { x: number; y: number };
+  /** Coordinates in the 1360x560 Full Panorama viewBox */
+  panoramaPos: { x: number; y: number };
   hasInteractiveCourse?: boolean;
-  /** True when this node was newly added in the expanded NetOps Academy ecosystem */
   isNewDomain?: boolean;
 }
 
 export interface CareerRolePath {
   id: string;
   code: string;
+  category: CareerCategoryId;
+  categoryLabel: string;
   title: string;
   shortTitle: string;
-  evolutionKind: 'deepening' | 'transition';
-  evolutionLabel: string;
   tagline: string;
   description: string;
-  /** Nodes strictly critical for this role — highlighted at 100% when role is selected */
+  /** Illustrative network share in the prototype role model, not audited curriculum coverage */
+  networkWeightPercent: number;
+  /** Explicit explanation of what networking covers vs what must be mastered outside NetOps */
+  qualificationBoundaryNote: string;
+  /** Nodes strictly critical for this role */
   criticalNodeIds: string[];
-  /** Optional supporting nodes — shown softly when requested */
+  /** Supporting / optional bonus nodes */
   supportingNodeIds: string[];
-  /** Additional role-specific bridge modules beyond the core network graph */
-  bridgeSkills: string[];
-  /** Y-coordinate in the right-hand Career Evolution Fork column (x = 1045) */
-  forkY: number;
+  /** Competencies required OUTSIDE networking to actually qualify for this profession */
+  nonNetworkCoreSkills: string[];
+  /** Y-coordinate in the Panorama right column (x = 995) */
+  panoramaY: number;
   accentHexLight: string;
   accentHexDark: string;
 }
 
+export const CAREER_CATEGORIES: Array<{
+  id: CareerCategoryId;
+  title: string;
+  subtitle: string;
+}> = [
+  {
+    id: 'core',
+    title: 'Базовая профессия',
+    subtitle: 'Базовая сетевая роль в демонстрационной модели Академии; покрытие программы не оценивалось',
+  },
+  {
+    id: 'growth',
+    title: 'Карьерный рост',
+    subtitle: 'Углубление без смены профессии: архитектура крупных сетей и NetDevOps',
+  },
+  {
+    id: 'specialization',
+    title: 'Узкие специализации',
+    subtitle: 'Отраслевые и защитные ветки на прочном сетевом фундаменте',
+  },
+  {
+    id: 'adjacent',
+    title: 'Смежные IT-профессии',
+    subtitle: 'Сети дают сильную опору (35–50% базы), но требуют отдельного вне-сетевого ядра',
+  },
+];
+
 export const ACADEMY_NODES: AcademyNode[] = [
-  /* ---------------------- TIER 1: FOUNDATION (x = 95) ---------------------- */
+  /* ---------------------- TIER 1: FOUNDATION ---------------------- */
   {
     id: 'net-basics',
     code: 'NET-01',
     tier: 'foundation',
-    tierLabel: 'Фундамент',
+    tierLabel: 'Фундамент и ОС',
     title: 'Основы компьютерных сетей',
     shortTitle: 'Основы сетей',
-    summary: 'Узлы, среды передачи, локальные и распределённые сети, логика обмена между клиентом и сервером.',
-    whyItMatters: 'Формирует ментальную модель сети: без неё любая настройка коммутатора или облачного VPC превращается в угадывание.',
+    summary: 'Узлы, среды передачи, локальные и распределённые сети, базовая логика обмена данными.',
+    whyItMatters: 'Формирует точную ментальную модель сети: без неё любая настройка коммутатора или VPC превращается в угадывание.',
     difficulty: 'Базовый',
     durationLabel: '1,5 ч',
     accessFormat: 'open',
@@ -71,42 +152,48 @@ export const ACADEMY_NODES: AcademyNode[] = [
     outcomes: [
       'Отличать локальный L2-обмен от маршрутизируемого трафика',
       'Определять роли коммутатора, маршрутизатора и шлюза по умолчанию',
-      'Читать типовую логическую схему корпоративной сети',
+      'Читать логическую схему корпоративной сети',
     ],
     activeMastery: 'verified',
-    mapPos: { x: 96, y: 120 },
+    securityNote: 'Границы доверенных и недоверенных сегментов',
+    diagnosticsNote: 'Базовая проверка связности: линк → IP → шлюз',
+    corePos: { x: 112, y: 112 },
+    panoramaPos: { x: 105, y: 120 },
   },
   {
     id: 'cables-optics-poe',
     code: 'NET-02',
     tier: 'foundation',
-    tierLabel: 'Фундамент',
+    tierLabel: 'Фундамент и ОС',
     title: 'Кабели, оптика и PoE',
     shortTitle: 'Кабели, оптика, PoE',
-    summary: 'Витая пара, одномодовое и многомодовое волокно, оптический бюджет, SFP/QSFP и питание PoE.',
-    whyItMatters: 'Около трети инцидентов на доступе начинаются на физическом уровне: неверный тип волокна, грязный коннектор или дефицит бюджета PoE.',
+    summary: 'Витая пара, одномод и многомод, оптический бюджет, SFP/QSFP и питание устройств по PoE.',
+    whyItMatters: 'Около трети инцидентов на уровне доступа начинаются на физике: тип волокна, грязный коннектор или дефицит бюджета PoE.',
     difficulty: 'Базовый',
     durationLabel: '2 ч',
     accessFormat: 'open',
     accessLabel: 'Открыто',
     prerequisites: ['net-basics'],
     outcomes: [
-      'Подбирать тип оптического трансивера и патч-корда под дистанцию',
-      'Рассчитывать бюджет мощности PoE 802.3af/at/bt на коммутатор',
-      'Интерпретировать затухание, CRC-ошибки и деградацию линка',
+      'Подбирать оптический трансивер и патч-корд под дистанцию',
+      'Рассчитывать бюджет мощности PoE (802.3af/at/bt)',
+      'Диагностировать затухание, CRC-ошибки и деградацию линка',
     ],
     activeMastery: 'verified',
-    mapPos: { x: 96, y: 245 },
+    securityNote: 'Контроль физических портов и неиспользуемых розеток',
+    diagnosticsNote: 'DOM/DDM уровни оптики, CRC-ошибки, рефлектометрия',
+    corePos: { x: 112, y: 242 },
+    panoramaPos: { x: 105, y: 270 },
   },
   {
     id: 'linux-net',
     code: 'SYS-01',
     tier: 'foundation',
-    tierLabel: 'Фундамент',
+    tierLabel: 'Фундамент и ОС',
     title: 'Linux для сетевого инженера',
     shortTitle: 'Linux для сетей',
-    summary: 'Сетевой стек ядра Linux, iproute2, namespaces, systemd-networkd, nftables, ss и tcpdump.',
-    whyItMatters: 'Современные сетевые ОС, контейнеры, облачные шлюзы и серверы автоматизации работают на Linux — это главный мост к DevOps, SRE и Cloud.',
+    summary: 'Сетевой стек ядра Linux, iproute2, network namespaces, systemd-networkd, nftables, ss и tcpdump.',
+    whyItMatters: 'Современные сетевые ОС, контейнеры, облачные шлюзы и серверы автоматизации работают на Linux — это главный мост к смежным IT-ролям.',
     difficulty: 'Базовый',
     durationLabel: '3 ч',
     accessFormat: 'open',
@@ -114,23 +201,26 @@ export const ACADEMY_NODES: AcademyNode[] = [
     prerequisites: ['net-basics'],
     outcomes: [
       'Настраивать интерфейсы, VLAN и маршруты через iproute2',
-      'Диагностировать сокеты и пакеты с помощью ss, tcpdump и conntrack',
+      'Анализировать сокеты и пакеты через ss, tcpdump и conntrack',
       'Понимать network namespaces, veth-пары и Linux bridge',
     ],
     activeMastery: 'practiced',
-    mapPos: { x: 96, y: 375 },
+    securityNote: 'SSH-ключи, nftables, изоляция namespaces',
+    diagnosticsNote: 'ip route get, ss -tulnp, tcpdump, conntrack',
+    corePos: { x: 112, y: 372 },
+    panoramaPos: { x: 105, y: 420 },
     isNewDomain: true,
   },
 
-  /* ---------------------- TIER 2: CORE L2/L3 (x = 285) ---------------------- */
+  /* ---------------------- TIER 2: CORE PROTOCOLS ---------------------- */
   {
     id: 'osi-tcpip',
     code: 'NET-03',
     tier: 'core',
-    tierLabel: 'Ядро L2–L4',
+    tierLabel: 'Ядро протоколов',
     title: 'Модели OSI и TCP/IP',
     shortTitle: 'OSI и TCP/IP',
-    summary: 'Инкапсуляция, структура заголовков L2–L4, границы уровней и сквозной путь пакета.',
+    summary: 'Инкапсуляция, структура заголовков L2–L4, границы ответственности уровней и сквозной путь пакета.',
     whyItMatters: 'Позволяет системно сужать поиск неисправности по уровням вместо хаотичной перезагрузки оборудования.',
     difficulty: 'Базовый',
     durationLabel: '2 ч',
@@ -138,22 +228,25 @@ export const ACADEMY_NODES: AcademyNode[] = [
     accessLabel: 'Открыто',
     prerequisites: ['net-basics'],
     outcomes: [
-      'Прослеживать смену MAC-адресов и сохранность IP по маршруту',
+      'Прослеживать смену MAC и неизменность IP по пути пакета',
       'Сопоставлять протоколы и симптомы сбоев с уровнями стека',
       'Читать дампы заголовков Ethernet, IP и TCP/UDP',
     ],
     activeMastery: 'verified',
-    mapPos: { x: 286, y: 112 },
+    securityNote: 'Понимание поверхности атак на каждом уровне стека',
+    diagnosticsNote: 'Послойная изоляция сбоев от L1 до L7',
+    corePos: { x: 344, y: 82 },
+    panoramaPos: { x: 325, y: 90 },
   },
   {
     id: 'switching',
     code: 'NET-04',
     tier: 'core',
-    tierLabel: 'Ядро L2–L4',
+    tierLabel: 'Ядро протоколов',
     title: 'Коммутация',
     shortTitle: 'Коммутация',
     summary: 'Таблица MAC, VLAN и 802.1Q trunk, защита от петель STP/RSTP, LACP и сегментация L2.',
-    whyItMatters: 'Ошибки в VLAN или STP способны мгновенно положить целый кампус или промышленный цех из-за широковещательного шторма.',
+    whyItMatters: 'Ошибки в VLAN или STP способны мгновенно остановить весь кампус или цех из-за широковещательного шторма.',
     difficulty: 'Углублённый',
     durationLabel: '3 ч',
     accessFormat: 'open',
@@ -161,44 +254,50 @@ export const ACADEMY_NODES: AcademyNode[] = [
     prerequisites: ['osi-tcpip', 'cables-optics-poe'],
     outcomes: [
       'Проектировать access- и trunk-порты без утечек native VLAN',
-      'Рассчитывать корневой мост и заблокированные порты RSTP',
-      'Объединять каналы через LACP и ловить MAC-flapping',
+      'Определять корневой мост и заблокированные порты RSTP',
+      'Настраивать LACP и диагностировать MAC-flapping',
     ],
     activeMastery: 'verified',
-    mapPos: { x: 286, y: 210 },
+    securityNote: 'Port Security, BPDU Guard, DHCP Snooping, DAI',
+    diagnosticsNote: 'show mac address-table, STP-топология, шторм L2',
+    corePos: { x: 344, y: 188 },
+    panoramaPos: { x: 325, y: 210 },
   },
   {
     id: 'ip-addressing',
     code: 'NET-05',
     tier: 'core',
-    tierLabel: 'Ядро L2–L4',
+    tierLabel: 'Ядро протоколов',
     title: 'IP-адресация',
     shortTitle: 'IP-адресация',
-    summary: 'Маски CIDR, частные диапазоны RFC 1918, расчёт подсетей и хостов, IPv6 и SLAAC.',
-    whyItMatters: 'Базовый язык всех сетевых и облачных технологий: от офисных VLAN до планирования CIDR-блоков в AWS/Kubernetes.',
+    summary: 'Маски CIDR, частные диапазоны RFC 1918, расчёт подсетей и хостов, IPv6 и автонастройка SLAAC.',
+    whyItMatters: 'Базовый язык всех сетевых и облачных технологий: от офисных VLAN до планирования CIDR-блоков в облаках и Kubernetes.',
     difficulty: 'Углублённый',
     durationLabel: '2,5 ч',
     accessFormat: 'open',
     accessLabel: 'Открыто',
     prerequisites: ['osi-tcpip'],
     outcomes: [
-      'Мгновенно определять сеть, broadcast и число хостов для /24–/30',
+      'Мгновенно находить сеть, broadcast и число хостов для /24–/30',
       'Отличать частные, служебные (APIPA, CGNAT) и публичные адреса',
-      'Проектировать адресный план без пересечений и настраивать IPv6 SLAAC',
+      'Проектировать адресный план и понимать IPv6 SLAAC',
     ],
     activeMastery: 'studied',
-    mapPos: { x: 286, y: 310 },
+    securityNote: 'RA Guard в IPv6, фильтрация bogon-префиксов',
+    diagnosticsNote: 'Поиск перекрытия масок, неверный шлюз, 169.254.x.x',
+    corePos: { x: 344, y: 294 },
+    panoramaPos: { x: 325, y: 330 },
     hasInteractiveCourse: true,
   },
   {
     id: 'transport-protocols',
     code: 'NET-06',
     tier: 'core',
-    tierLabel: 'Ядро L2–L4',
+    tierLabel: 'Ядро протоколов',
     title: 'Транспортные протоколы',
     shortTitle: 'TCP, UDP и QUIC',
-    summary: 'Рукопожатие TCP, окно перегрузки, таймеры ретрансмиссий, MTU/MSS, UDP и QUIC.',
-    whyItMatters: 'Критично для SRE, DevOps и сетевой диагностики: объясняет, почему «пинг есть, а приложение тормозит».',
+    summary: 'Рукопожатие TCP, окно перегрузки, ретрансмиссии, MTU/MSS, порты, UDP и QUIC.',
+    whyItMatters: 'Объясняет, почему «пинг проходит, но сервис зависает» — незаменимо для сетевых инженеров, SRE и DevOps.',
     difficulty: 'Углублённый',
     durationLabel: '2,5 ч',
     accessFormat: 'open',
@@ -206,14 +305,17 @@ export const ACADEMY_NODES: AcademyNode[] = [
     prerequisites: ['osi-tcpip', 'ip-addressing'],
     outcomes: [
       'Находить причины TCP-ретрансмиссий, zero window и PMTUD blackhole',
-      'Различать сценарии TCP, UDP и QUIC под нагрузкой',
-      'Читать флаги SYN/ACK/FIN/RST и состояния сокетов',
+      'Различать поведение TCP, UDP и QUIC под нагрузкой',
+      'Читать флаги SYN/ACK/FIN/RST и состояния соединений',
     ],
     activeMastery: 'studied',
-    mapPos: { x: 286, y: 408 },
+    securityNote: 'SYN-flood защита, stateful-инспекция, TLS поверх TCP',
+    diagnosticsNote: 'Wireshark TCP stream, потери, MSS clamping',
+    corePos: { x: 344, y: 400 },
+    panoramaPos: { x: 325, y: 450 },
   },
 
-  /* ---------------- TIER 3: ROUTING, SERVICES & MEDIA (x = 485) ---------------- */
+  /* ---------------- TIER 3: ROUTING, SERVICES & MEDIA ---------------- */
   {
     id: 'routing',
     code: 'NET-07',
@@ -221,8 +323,8 @@ export const ACADEMY_NODES: AcademyNode[] = [
     tierLabel: 'Маршруты и сервисы',
     title: 'Маршрутизация',
     shortTitle: 'Маршрутизация',
-    summary: 'Longest Prefix Match, статические маршруты, OSPF, FHRP (VRRP/HSRP) и NAT/PAT.',
-    whyItMatters: 'Связывает изолированные сегменты в единую отказоустойчивую инфраструктуру предприятия.',
+    summary: 'Longest Prefix Match, статические маршруты, OSPF, отказоустойчивость шлюза VRRP/HSRP и NAT/PAT.',
+    whyItMatters: 'Связывает изолированные сегменты в единую предсказуемую инфраструктуру предприятия.',
     difficulty: 'Углублённый',
     durationLabel: '3,5 ч',
     accessFormat: 'open',
@@ -230,33 +332,39 @@ export const ACADEMY_NODES: AcademyNode[] = [
     prerequisites: ['ip-addressing', 'switching'],
     outcomes: [
       'Читать таблицу маршрутизации с учётом метрик и AD',
-      'Строить отказоустойчивые области OSPF и резервирование шлюза VRRP',
+      'Строить области OSPF и резервирование шлюза VRRP',
       'Устранять асимметричную маршрутизацию и ошибки NAT',
     ],
     activeMastery: 'practiced',
-    mapPos: { x: 486, y: 112 },
+    securityNote: 'Аутентификация OSPF, uRPF, зональные ACL',
+    diagnosticsNote: 'show ip route, traceroute, петли маршрутизации',
+    corePos: { x: 584, y: 66 },
+    panoramaPos: { x: 550, y: 74 },
   },
   {
     id: 'bgp-wan',
     code: 'NET-08',
     tier: 'routing_services',
     tierLabel: 'Маршруты и сервисы',
-    title: 'BGP, WAN и резервирование',
-    shortTitle: 'BGP и WAN',
-    summary: 'Автономные системы, атрибуты BGP (LocalPref, AS-Path, MED), multihoming, SD-WAN и IPSec-туннели.',
-    whyItMatters: 'Недостающее звено между корпоративной сетью и архитектурой ЦОД, облаков и операторов связи.',
+    title: 'BGP, WAN и VPN',
+    shortTitle: 'BGP, WAN и VPN',
+    summary: 'Автономные системы, атрибуты BGP, резервирование провайдеров, IPSec/WireGuard-туннели и SD-WAN.',
+    whyItMatters: 'Связующее звено между локальной корпоративной сетью, филиалами, облаками и внешними операторами.',
     difficulty: 'Архитектурный',
     durationLabel: '4 ч',
     accessFormat: 'pro_lab',
     accessLabel: 'Pro-стенд',
     prerequisites: ['routing'],
     outcomes: [
-      'Управлять входящим и исходящим трафиком между двумя провайдерами',
-      'Проектировать eBGP/iBGP-связность и фильтрацию префиксов (RPKI)',
-      'Выбирать между MPLS, IPSec и SD-WAN для филиальной сети',
+      'Управлять трафиком между двумя провайдерами через BGP-атрибуты',
+      'Настраивать IPSec/WireGuard-туннели и фильтрацию префиксов (RPKI)',
+      'Выбирать между MPLS, IPSec и SD-WAN для филиалов',
     ],
     activeMastery: 'unstarted',
-    mapPos: { x: 486, y: 202 },
+    securityNote: 'RPKI, prefix-lists, шифрование IPSec / WireGuard',
+    diagnosticsNote: 'BGP session states, looking glass, MTU в туннелях',
+    corePos: { x: 584, y: 156 },
+    panoramaPos: { x: 550, y: 174 },
     isNewDomain: true,
   },
   {
@@ -266,20 +374,23 @@ export const ACADEMY_NODES: AcademyNode[] = [
     tierLabel: 'Маршруты и сервисы',
     title: 'Сетевые сервисы',
     shortTitle: 'DNS, DHCP, NTP',
-    summary: 'Иерархия DNS, DHCP/Relay, точное время NTP, балансировка L4/L7, обратные прокси и HTTP/TLS.',
-    whyItMatters: '90% обращений «сеть не работает» упираются в сбой DNS, исчерпанный пул DHCP или рассинхрон времени для сертификатов.',
+    summary: 'Иерархия DNS, DHCP и Relay, синхронизация NTP, L4/L7-балансировка и HTTP/TLS.',
+    whyItMatters: 'Подавляющая часть обращений «не открывается сайт» упирается в сбой DNS, пул DHCP или рассинхрон времени.',
     difficulty: 'Углублённый',
     durationLabel: '2,5 ч',
     accessFormat: 'open',
     accessLabel: 'Открыто',
     prerequisites: ['ip-addressing', 'transport-protocols'],
     outcomes: [
-      'Диагностировать цепочку DNS-резолвинга и выдачу адресов через DHCP Relay',
-      'Настраивать отказоустойчивый NTP и проверять рукопожатие TLS',
+      'Диагностировать цепочку DNS и выдачу адресов через DHCP Relay',
+      'Настраивать отказоустойчивый NTP и проверять TLS-сертификаты',
       'Понимать принципы L4/L7-балансировки нагрузки',
     ],
     activeMastery: 'verified',
-    mapPos: { x: 486, y: 292 },
+    securityNote: 'DNSSEC, mTLS, защита DHCP и NTP amplification',
+    diagnosticsNote: 'dig +trace, проверка TLS-цепочек, логи DHCP',
+    corePos: { x: 584, y: 246 },
+    panoramaPos: { x: 550, y: 274 },
   },
   {
     id: 'wireless',
@@ -289,50 +400,56 @@ export const ACADEMY_NODES: AcademyNode[] = [
     title: 'Беспроводные сети',
     shortTitle: 'Беспроводные сети',
     summary: 'Радиопланирование Wi-Fi 6/7, каналы 2,4/5/6 ГГц, контроллеры, роуминг 802.11r/k/v и WPA3-Enterprise.',
-    whyItMatters: 'В современных офисах и на складах Wi-Fi стал основной сетью доступа, требующей грамотного радиоплана и 802.1X.',
+    whyItMatters: 'В офисах и на складах Wi-Fi стал основной сетью доступа — без радиоплана и 802.1X сеть деградирует под нагрузкой.',
     difficulty: 'Прикладной',
     durationLabel: '2 ч',
     accessFormat: 'open',
     accessLabel: 'Открыто',
-    prerequisites: ['switching', 'network-services'],
+    prerequisites: ['cables-optics-poe', 'switching', 'network-services'],
     outcomes: [
-      'Составлять частотный план без взаимной интерференции каналов',
+      'Составлять частотный план без пересечения каналов',
       'Настраивать бесшовный роуминг и авторизацию через RADIUS/802.1X',
-      'Выявлять проблемы SNR, скрытых узлов и перегрузки эфира',
+      'Выявлять проблемы SNR, перегрузки эфира и роуминга',
     ],
     activeMastery: 'studied',
-    mapPos: { x: 486, y: 378 },
+    securityNote: 'WPA3-Enterprise, 802.1X/RADIUS, rogue AP detection',
+    diagnosticsNote: 'RSSI/SNR, утилизация эфира, анализ роуминга',
+    corePos: { x: 584, y: 336 },
+    panoramaPos: { x: 550, y: 374 },
   },
   {
     id: 'ip-telephony',
     code: 'NET-11',
     tier: 'routing_services',
     tierLabel: 'Маршруты и сервисы',
-    title: 'IP-телефония',
-    shortTitle: 'IP-телефония',
-    summary: 'Сигнализация SIP, медиапотоки RTP/SRTP, кодеки, прохождение NAT (STUN/ICE), Voice VLAN и QoS.',
-    whyItMatters: 'Голос мгновенно выявляет джиттер и потери пакетов; знание SIP/QoS необходимо корпоративным и телеком-инженерам.',
+    title: 'IP-телефония и QoS',
+    shortTitle: 'IP-телефония и QoS',
+    summary: 'Сигнализация SIP, медиапотоки RTP/SRTP, кодеки, прохождение NAT, Voice VLAN и приоритизация QoS (DSCP).',
+    whyItMatters: 'Голос мгновенно выявляет джиттер и потери пакетов; навыки QoS и SIP критичны для корпоративных сетей.',
     difficulty: 'Прикладной',
     durationLabel: '2 ч',
     accessFormat: 'pro_lab',
     accessLabel: 'Pro-стенд',
-    prerequisites: ['transport-protocols', 'network-services'],
+    prerequisites: ['switching', 'transport-protocols', 'network-services'],
     outcomes: [
-      'Читать SIP-диалоги INVITE/200 OK/BYE и выявлять одностороннюю слышимость',
-      'Выделять Voice VLAN и настраивать приоритезацию DSCP EF (QoS)',
-      'Устранять проблемы SIP ALG и обрывы RTP за NAT',
+      'Читать SIP-диалоги и устранять одностороннюю слышимость',
+      'Выделять Voice VLAN и настраивать приоритет DSCP EF (QoS)',
+      'Решать конфликты SIP ALG и прохождения RTP через NAT',
     ],
     activeMastery: 'unstarted',
-    mapPos: { x: 486, y: 458 },
+    securityNote: 'SIPS/SRTP, защита от SIP-фрода и изоляция Voice VLAN',
+    diagnosticsNote: 'Джиттер, потери RTP, Wireshark VoIP Calls',
+    corePos: { x: 584, y: 424 },
+    panoramaPos: { x: 550, y: 474 },
     isNewDomain: true,
   },
 
-  /* ---------- TIER 4: DESIGN, CLOUD, AUTOMATION & OT (x = 695) ---------- */
+  /* ---------- TIER 4: DESIGN, CLOUD, AUTOMATION & OT ---------- */
   {
     id: 'network-design',
     code: 'ARC-01',
     tier: 'advanced',
-    tierLabel: 'Архитектура и среды',
+    tierLabel: 'Масштаб и среды',
     title: 'Проектирование сетей',
     shortTitle: 'Проектирование сетей',
     summary: 'Топологии Spine-Leaf и 3-tier, домены отказов, расчёт пропускной способности, HLD/LLD-документация.',
@@ -348,115 +465,131 @@ export const ACADEMY_NODES: AcademyNode[] = [
       'Готовить инженерные HLD/LLD-спецификации и план миграции',
     ],
     activeMastery: 'unstarted',
-    mapPos: { x: 696, y: 122 },
+    securityNote: 'Зонирование безопасности, DMZ, отказоустойчивые NGFW',
+    diagnosticsNote: 'Тестирование отказоустойчивости и планов переключения',
+    corePos: { x: 822, y: 92 },
+    panoramaPos: { x: 785, y: 105 },
     isNewDomain: true,
   },
   {
     id: 'cloud-virtual-net',
     code: 'CLD-01',
     tier: 'advanced',
-    tierLabel: 'Архитектура и среды',
+    tierLabel: 'Масштаб и среды',
     title: 'Виртуальные и облачные сети',
     shortTitle: 'Облачные сети',
-    summary: 'VPC, подсети и таблицы маршрутов в облаке, VXLAN/EVPN, Transit Gateway, CNI в Kubernetes и Ingress.',
-    whyItMatters: 'Объединяет классическую сетевую инженерию с облаками и Kubernetes — главный трамплин в Cloud, DevOps и SRE.',
+    summary: 'VPC, подсети и таблицы маршрутов в облаке, VXLAN/EVPN, гибридные шлюзы, CNI в Kubernetes и Ingress.',
+    whyItMatters: 'Соединяет классическую сетевую инженерию с облаками и Kubernetes — главный мост к Cloud, DevOps и SRE.',
     difficulty: 'Архитектурный',
     durationLabel: '3,5 ч',
     accessFormat: 'pro_lab',
     accessLabel: 'Pro-стенд',
-    prerequisites: ['bgp-wan', 'network-services', 'linux-net'],
+    prerequisites: ['linux-net', 'routing', 'network-services'],
     outcomes: [
-      'Проектировать мульти-VPC топологии, пиринг и гибридные каналы в ЦОД',
-      'Понимать оверлейные сети VXLAN/EVPN и сетевую модель Kubernetes CNI',
+      'Проектировать мульти-VPC топологии, пиринг и гибридный доступ в ЦОД',
+      'Понимать оверлеи VXLAN/EVPN и сетевую модель Kubernetes CNI',
       'Управлять Security Groups, NACL и облачными балансировщиками',
     ],
     activeMastery: 'unstarted',
-    mapPos: { x: 696, y: 230 },
+    securityNote: 'Security Groups, NACL, PrivateLink, Zero Trust',
+    diagnosticsNote: 'VPC Flow Logs, трассировка путей в облаке и CNI',
+    corePos: { x: 822, y: 198 },
+    panoramaPos: { x: 785, y: 225 },
     isNewDomain: true,
   },
   {
     id: 'net-automation',
     code: 'AUT-01',
     tier: 'advanced',
-    tierLabel: 'Архитектура и среды',
+    tierLabel: 'Масштаб и среды',
     title: 'Автоматизация сетевой инфраструктуры',
     shortTitle: 'Автоматизация сетей',
-    summary: 'Python (Netmiko/Nornir), Ansible, NETCONF/RESTCONF, NetBox как Source of Truth и GitOps-пайплайны.',
-    whyItMatters: 'Убирает ручную рутину CLI, снижает число человеческих ошибок и открывает путь в NetDevOps, DevOps и SRE.',
+    summary: 'Python (Netmiko/Nornir), Ansible, NETCONF/RESTCONF, NetBox как Source of Truth и GitOps-проверки.',
+    whyItMatters: 'Убирает ручную рутину CLI, снижает число ошибок на изменениях и открывает переход в NetDevOps и DevOps.',
     difficulty: 'Углублённый',
     durationLabel: '4 ч',
     accessFormat: 'pro_lab',
     accessLabel: 'Pro-стенд',
     prerequisites: ['linux-net', 'routing'],
     outcomes: [
-      'Описывать конфигурации устройств как код через Jinja2 и Ansible',
-      'Валидировать изменения в CI/CD перед выкаткой в продакшен',
+      'Описывать конфигурации устройств как код (Jinja2 + Ansible)',
+      'Валидировать изменения в CI/CD до выкатки в продакшен',
       'Интегрировать NetBox и телеметрию в единый контур управления',
     ],
     activeMastery: 'studied',
-    mapPos: { x: 696, y: 338 },
+    securityNote: 'Хранение секретов (Vault), RBAC, аудит изменений в Git',
+    diagnosticsNote: 'Автоматические pre/post-checks и откат конфигураций',
+    corePos: { x: 822, y: 304 },
+    panoramaPos: { x: 785, y: 345 },
     isNewDomain: true,
   },
   {
     id: 'industrial-networks',
     code: 'OT-01',
     tier: 'advanced',
-    tierLabel: 'Архитектура и среды',
+    tierLabel: 'Масштаб и среды',
     title: 'Промышленные сети',
     shortTitle: 'Промышленные сети',
     summary: 'Кольца MRP и HSR/PRP, точное время PTP (IEEE 1588), Modbus TCP, PROFINET и модель Пердью (IEC 62443).',
-    whyItMatters: 'Критическая инфраструктура и производство требуют миллисекундного восстановления и строгой изоляции OT от корпоративной сети.',
+    whyItMatters: 'Производство и энергетика требуют миллисекундного переключения и строгой изоляции OT от корпоративной сети.',
     difficulty: 'Прикладной',
     durationLabel: '3 ч',
     accessFormat: 'pro_lab',
     accessLabel: 'Pro-стенд',
     prerequisites: ['cables-optics-poe', 'switching', 'routing'],
     outcomes: [
-      'Выбирать между RSTP, MRP и бесшовным HSR/PRP по времени переключения',
-      'Настраивать демилитаризованную зону (IDMZ) между IT и OT',
+      'Выбирать между RSTP, MRP и бесшовным HSR/PRP по времени восстановления',
+      'Проектировать демилитаризованную зону (IDMZ) между IT и OT',
       'Обеспечивать детерминизм трафика и синхронизацию PTP',
     ],
     activeMastery: 'unstarted',
-    mapPos: { x: 696, y: 446 },
+    securityNote: 'Модель Пердью, IEC 62443, однонаправленные шлюзы и IDMZ',
+    diagnosticsNote: 'Контроль джиттера PTP, переключение колец MRP/HSR',
+    corePos: { x: 822, y: 410 },
+    panoramaPos: { x: 785, y: 465 },
   },
 
-  /* ---------- CROSS-CUTTING CONTINUOUS LAYERS (Spanning entire career) ---------- */
+  /* ---------- CROSS-CUTTING COMPANION LAYERS (Lenses, not bulky bars!) ---------- */
   {
     id: 'network-security',
     code: 'SEC-X',
     tier: 'crosscutting',
-    tierLabel: 'Сквозной трек',
+    tierLabel: 'Сквозная дисциплина',
     title: 'Сетевая безопасность',
-    shortTitle: 'Сетевая безопасность',
-    summary: 'Сопровождает каждый уровень: от Port Security и DHCP Snooping на L2 до NGFW, IPSec, 802.1X и Zero Trust.',
-    whyItMatters: 'Безопасность нельзя «прикрутить в конце» — она встраивается на каждом этапе от первого порта коммутатора до облачного периметра.',
+    shortTitle: 'Безопасность',
+    summary: 'Встроена в каждый этап: от Port Security и DHCP Snooping на L2 до NGFW, IPSec, 802.1X, Zero Trust и OT IDMZ.',
+    whyItMatters: 'Безопасность нельзя изучать «в самом конце» — она сопровождает инженера с первого настроенного порта коммутатора.',
     difficulty: 'Углублённый',
     durationLabel: 'Сквозной · 4 ч',
     accessFormat: 'open',
     accessLabel: 'Открыто + Pro-стенд',
     prerequisites: ['osi-tcpip', 'switching', 'ip-addressing'],
     outcomes: [
-      'Защищать L2 от ARP-spoofing, rogue DHCP и подмены коммутатора',
-      'Проектировать зоны NGFW, ACL, IPSec/WireGuard VPN и микросегментацию',
-      'Внедрять контроль доступа 802.1X и принципы Zero Trust',
+      'Защищать L2 от ARP-spoofing, rogue DHCP и подмены корневого моста',
+      'Проектировать зоны NGFW, ACL, IPSec/WireGuard и 802.1X',
+      'Применять Zero Trust в облачных и промышленных сегментах',
     ],
     activeMastery: 'practiced',
+    securityNote: 'Центральная дисциплина защищённой инфраструктуры',
+    diagnosticsNote: 'Логи блокировок NGFW, обнаружение аномалий трафика',
     crosscuttingStages: [
-      'L2: Port Security, DHCP Snooping, DAI',
-      'L3/WAN: ACL, Stateful Firewall, IPSec/TLS',
-      'Cloud/OT: Zero Trust, 802.1X, IDMZ (IEC 62443)',
+      'Этап 01 · Фундамент: физическая защита, SSH, nftables в Linux',
+      'Этап 02 · Ядро L2–L4: Port Security, DHCP Snooping, DAI, RA Guard',
+      'Этап 03 · Маршруты и сервисы: ACL, NGFW, IPSec/WireGuard, RPKI, 802.1X',
+      'Этап 04 · Масштаб и среды: Zero Trust, Cloud Security Groups, OT IDMZ',
     ],
-    mapPos: { x: 392, y: 42 },
+    corePos: { x: 0, y: 0 },
+    panoramaPos: { x: 0, y: 0 },
   },
   {
     id: 'monitoring-diagnostics',
     code: 'OPS-X',
     tier: 'crosscutting',
-    tierLabel: 'Сквозной трек',
+    tierLabel: 'Сквозная дисциплина',
     title: 'Мониторинг и диагностика',
-    shortTitle: 'Мониторинг и диагностика',
-    summary: 'Сквозная инженерная дисциплина: от ping/traceroute и Wireshark до SNMP, NetFlow, Streaming Telemetry и SLO.',
-    whyItMatters: 'Диагностика развивается вместе с инженером: на старте вы ищете обрыв линка, а на уровне архитектора и SRE строите наблюдаемость всей сети.',
+    shortTitle: 'Диагностика',
+    summary: 'Непрерывная инженерная практика: от проверки кабеля, ping и Wireshark до SNMP, NetFlow, gNMI Telemetry и SLO.',
+    whyItMatters: 'Диагностика растёт вместе с уровнем инженера: на старте вы ищете обрыв линка, а на уровне архитектора и SRE расследуете деградацию глобальной сети.',
     difficulty: 'Углублённый',
     durationLabel: 'Сквозной · 3,5 ч',
     accessFormat: 'open',
@@ -464,16 +597,20 @@ export const ACADEMY_NODES: AcademyNode[] = [
     prerequisites: ['net-basics', 'osi-tcpip'],
     outcomes: [
       'Проводить методичный траблшутинг с Wireshark, mtr и tcpdump',
-      'Собирать метрики интерфейсов и потоков через SNMP, NetFlow и gNMI',
-      'Строить алерты без шума и расследовать деградацию по SLO',
+      'Собирать метрики и потоки через SNMP, Syslog, NetFlow и gNMI',
+      'Выстраивать наблюдаемость без ложных тревог и расследовать инциденты (RCA)',
     ],
     activeMastery: 'verified',
+    securityNote: 'SNMPv3, защищённый Syslog (TLS), целостность логов',
+    diagnosticsNote: 'Системная методика траблшутинга на всех уровнях',
     crosscuttingStages: [
-      'База: ping, traceroute, ARP/MAC-таблицы',
-      'Ядро: Wireshark, tcpdump, Syslog, NetFlow',
-      'Прод: Prometheus/gNMI Telemetry, RCA и SLO',
+      'Этап 01 · Фундамент: линк, оптический бюджет, ping, ip/ss в Linux',
+      'Этап 02 · Ядро L2–L4: таблицы MAC/ARP, Wireshark, tcpdump, TCP-потери',
+      'Этап 03 · Маршруты и сервисы: mtr, таблицы OSPF/BGP, dig, VoIP/Wi-Fi',
+      'Этап 04 · Масштаб и среды: NetFlow, Streaming Telemetry (gNMI), RCA и SLO',
     ],
-    mapPos: { x: 392, y: 538 },
+    corePos: { x: 0, y: 0 },
+    panoramaPos: { x: 0, y: 0 },
   },
 ];
 
@@ -489,19 +626,58 @@ export const ACADEMY_EDGES: Array<{ from: string; to: string }> = ACADEMY_NODES.
 );
 
 /* -------------------------------------------------------------------------- */
-/* CAREER EVOLUTION FORK (8 target IT roles built on NetOps competencies)     */
+/* CAREER EVOLUTION TAXONOMY (9 roles across 4 honest structural categories)  */
 /* -------------------------------------------------------------------------- */
 export const CAREER_ROLES: CareerRolePath[] = [
+  /* 1. CORE PROFESSION */
+  {
+    id: 'network-engineer',
+    code: 'ROLE-NET',
+    category: 'core',
+    categoryLabel: 'Базовая профессия',
+    title: 'Сетевой инженер',
+    shortTitle: 'Сетевой инженер',
+    tagline: 'Уверенная эксплуатация, настройка и диагностика корпоративных сетей L1–L7',
+    description:
+      'Основная профессия Академии: полный цикл от физики кабелей, Linux и VLAN до IP-адресации, маршрутизации OSPF, базовых сервисов, Wi-Fi, безопасности и системного траблшутинга.',
+    networkWeightPercent: 100,
+    qualificationBoundaryNote:
+      'Демонстрационная оценка модели, не подтверждение квалификации. 100% — демонстрационный вес сетевой части в модели роли, а не фактическое покрытие учебной программой или подтверждение квалификации. Практика и независимая аттестация обязательны.',
+    criticalNodeIds: [
+      'net-basics',
+      'cables-optics-poe',
+      'linux-net',
+      'osi-tcpip',
+      'switching',
+      'ip-addressing',
+      'transport-protocols',
+      'routing',
+      'network-services',
+      'wireless',
+      'network-security',
+      'monitoring-diagnostics',
+    ],
+    supportingNodeIds: ['bgp-wan', 'ip-telephony'],
+    nonNetworkCoreSkills: [],
+    panoramaY: 54,
+    accentHexLight: '#0f766e',
+    accentHexDark: '#2dd4bf',
+  },
+
+  /* 2. CAREER GROWTH INSIDE NETWORKING */
   {
     id: 'network-architect',
     code: 'ROLE-ARC',
+    category: 'growth',
+    categoryLabel: 'Карьерный рост',
     title: 'Сетевой архитектор',
     shortTitle: 'Сетевой архитектор',
-    evolutionKind: 'deepening',
-    evolutionLabel: 'Развитие в профессии',
     tagline: 'Проектирование отказоустойчивых сетей предприятий, ЦОД и мультиоблака',
     description:
-      'Углубление без смены профессии: переход от эксплуатации отдельных устройств к архитектуре Spine-Leaf, BGP multihoming, безопасности периметра и долгосрочному планированию.',
+      'Старшая ступень сетевой профессии: переход от настройки отдельных узлов к фабрикам Spine-Leaf, BGP multihoming, гибридным облачным сетям и архитектурному планированию.',
+    networkWeightPercent: 85,
+    qualificationBoundaryNote:
+      'Демонстрационная оценка модели, не подтверждение квалификации. Сетевые и архитектурные модули Академии закрывают ~85% профиля; оставшиеся ~15% — защита ADR/HLD, SLA и экономика инфраструктуры.',
     criticalNodeIds: [
       'net-basics',
       'osi-tcpip',
@@ -514,25 +690,28 @@ export const CAREER_ROLES: CareerRolePath[] = [
       'network-security',
       'monitoring-diagnostics',
     ],
-    supportingNodeIds: ['cables-optics-poe', 'net-automation'],
-    bridgeSkills: [
-      'Методика HLD / LLD и защита архитектурных решений (ADR)',
-      'Экономика каналов, SLA провайдеров и планирование ёмкости на 3–5 лет',
+    supportingNodeIds: ['cables-optics-poe', 'net-automation', 'network-services'],
+    nonNetworkCoreSkills: [
+      'Оформление HLD/LLD и защита архитектурных решений (ADR)',
+      'Оценка TCO, SLA операторов и планирование ёмкости на 3–5 лет',
     ],
-    forkY: 84,
+    panoramaY: 112,
     accentHexLight: '#1d4ed8',
     accentHexDark: '#38bdf8',
   },
   {
     id: 'net-automation-eng',
     code: 'ROLE-AUT',
+    category: 'growth',
+    categoryLabel: 'Карьерный рост',
     title: 'Инженер по автоматизации сетей',
     shortTitle: 'Автоматизация сетей',
-    evolutionKind: 'deepening',
-    evolutionLabel: 'Развитие в профессии',
-    tagline: 'NetDevOps: сети как код, CI/CD-валидация и Source of Truth',
+    tagline: 'NetDevOps: конфигурации как код, CI/CD-валидация и NetBox',
     description:
-      'Эволюция сетевого инженера в NetDevOps: перенос сетевых знаний в Python, Ansible, NETCONF/gNMI и автоматическое тестирование топологий перед изменениями.',
+      'Рост сетевого инженера в NetDevOps: перенос сетевого опыта в Python, Ansible, NETCONF/gNMI и автоматическое тестирование топологий перед выкаткой.',
+    networkWeightPercent: 75,
+    qualificationBoundaryNote:
+      'Демонстрационная оценка модели, не подтверждение квалификации. Сетевое ядро и модуль автоматизации дают ~75% готовности; ещё ~25% — инженерная разработка на Python, Git-процессы и CI/CD-тестирование.',
     criticalNodeIds: [
       'net-basics',
       'linux-net',
@@ -546,24 +725,29 @@ export const CAREER_ROLES: CareerRolePath[] = [
       'monitoring-diagnostics',
     ],
     supportingNodeIds: ['network-design', 'network-security'],
-    bridgeSkills: [
-      'Git-workflow, CI/CD-пайплайны и тестирование в Containerlab/Batfish',
-      'API-интеграция NetBox, телеметрии и систем тикетов',
+    nonNetworkCoreSkills: [
+      'Инженерный Python (тестирование, API, типизация, Git-flow)',
+      'CI/CD-пайплайны и автотесты топологий (Containerlab / Batfish)',
     ],
-    forkY: 152,
-    accentHexLight: '#0f766e',
-    accentHexDark: '#2dd4bf',
+    panoramaY: 170,
+    accentHexLight: '#0369a1',
+    accentHexDark: '#60a5fa',
   },
+
+  /* 3. SPECIALIZATIONS */
   {
     id: 'netsec',
     code: 'ROLE-SEC',
+    category: 'specialization',
+    categoryLabel: 'Специализация',
     title: 'Network Security Engineer',
     shortTitle: 'Network Security',
-    evolutionKind: 'transition',
-    evolutionLabel: 'Смежная специализация',
-    tagline: 'Защита периметра, микросегментация, Zero Trust и расследование атак',
+    tagline: 'Защита периметра, микросегментация, Zero Trust и расследование сетевых атак',
     description:
-      'Ваша база по L2/L3, маршрутизации и TCP/UDP закрывает половину профессии: остаётся усилить криптографию VPN, политики NGFW, 802.1X и анализ сетевых аномалий.',
+      'Узкая защитная специализация: глубокое знание L2–L4, маршрутизации и облачных сетей дополняется NGFW, IDS/IPS, криптографией и анализом инцидентов.',
+    networkWeightPercent: 65,
+    qualificationBoundaryNote:
+      'Демонстрационная оценка модели, не подтверждение квалификации. Сетевая база закрывает ~65% роли; остальные ~35% — профильная ИБ (SIEM/SOAR, PKI, криптография, threat hunting и SOC-процессы).',
     criticalNodeIds: [
       'net-basics',
       'linux-net',
@@ -577,119 +761,63 @@ export const CAREER_ROLES: CareerRolePath[] = [
       'network-security',
       'monitoring-diagnostics',
     ],
-    supportingNodeIds: ['wireless', 'net-automation'],
-    bridgeSkills: [
-      'NGFW, IDS/IPS (Suricata/Zeek) и корреляция сетевых событий в SIEM',
-      'Архитектура Zero Trust, PKI и реагирование на сетевые инциденты',
+    supportingNodeIds: ['bgp-wan', 'wireless', 'net-automation'],
+    nonNetworkCoreSkills: [
+      'Корреляция событий в SIEM, сигнатуры IDS/IPS (Suricata / Zeek)',
+      'Прикладная криптография, управление PKI и реагирование на инциденты',
     ],
-    forkY: 220,
+    panoramaY: 228,
     accentHexLight: '#be123c',
     accentHexDark: '#fb7185',
   },
   {
-    id: 'cloud-engineer',
-    code: 'ROLE-CLD',
-    title: 'Cloud Engineer',
-    shortTitle: 'Cloud Engineer',
-    evolutionKind: 'transition',
-    evolutionLabel: 'Переход в облака',
-    tagline: 'Гибридные облака, VPC-архитектура, Kubernetes и Infrastructure as Code',
+    id: 'ot-engineer',
+    code: 'ROLE-OT',
+    category: 'specialization',
+    categoryLabel: 'Специализация',
+    title: 'Инженер промышленных сетей / OT',
+    shortTitle: 'Пром. сети / OT',
+    tagline: 'Заводы, энергетика, кольца MRP/HSR, точное время PTP и защита АСУ ТП',
     description:
-      'Сетевые инженеры в облаке на вес золота: понимание CIDR, BGP и DNS сразу даёт преимущество — остаётся добрать VPC/Transit Gateway, Linux и Terraform.',
+      'Отраслевая сетевая специализация: промышленная оптика и PoE, детерминированные кольца с миллисекундным переключением и изоляция сегментов АСУ ТП.',
+    networkWeightPercent: 75,
+    qualificationBoundaryNote:
+      'Демонстрационная оценка модели, не подтверждение квалификации. Сетевой и OT-треки закрывают ~75% квалификации; ещё ~25% — специфика АСУ ТП, ПЛК/SCADA, нормативы IEC 62443 и ПНР на объектах.',
     criticalNodeIds: [
       'net-basics',
-      'linux-net',
+      'cables-optics-poe',
       'osi-tcpip',
+      'switching',
       'ip-addressing',
       'routing',
-      'bgp-wan',
-      'network-services',
-      'cloud-virtual-net',
-      'net-automation',
-      'network-security',
-    ],
-    supportingNodeIds: ['network-design', 'monitoring-diagnostics'],
-    bridgeSkills: [
-      'Terraform / OpenTofu и управление мультиаккаунтными облачными сетями',
-      'IAM, частные эндпоинты и FinOps-контроль трафика',
-    ],
-    forkY: 288,
-    accentHexLight: '#0369a1',
-    accentHexDark: '#60a5fa',
-  },
-  {
-    id: 'devops',
-    code: 'ROLE-DVO',
-    title: 'DevOps-инженер',
-    shortTitle: 'DevOps-инженер',
-    evolutionKind: 'transition',
-    evolutionLabel: 'Смежная IT-профессия',
-    tagline: 'Автоматизация доставки, контейнеры, Linux-сети и облачная инфраструктура',
-    description:
-      'Переход не с нуля: IP-адресация, TCP/TLS, DNS и Linux уже работают на вас. Фокус добора — облачные сети Kubernetes, автоматизация и наблюдаемость.',
-    criticalNodeIds: [
-      'net-basics',
-      'linux-net',
-      'osi-tcpip',
-      'ip-addressing',
-      'transport-protocols',
-      'network-services',
-      'cloud-virtual-net',
-      'net-automation',
+      'industrial-networks',
       'network-security',
       'monitoring-diagnostics',
     ],
-    supportingNodeIds: ['routing'],
-    bridgeSkills: [
-      'Docker, Kubernetes Networking (Services, Ingress, CNI) и Helm',
-      'CI/CD-конвейеры, GitOps и управление секретами',
+    supportingNodeIds: ['wireless'],
+    nonNetworkCoreSkills: [
+      'Архитектура ПЛК / SCADA и протоколы полевого уровня',
+      'Стандарты безопасности АСУ ТП (IEC 62443) и требования ЭМС',
     ],
-    forkY: 356,
-    accentHexLight: '#6d28d9',
-    accentHexDark: '#a78bfa',
+    panoramaY: 286,
+    accentHexLight: '#c2410c',
+    accentHexDark: '#fb923c',
   },
-  {
-    id: 'sre',
-    code: 'ROLE-SRE',
-    title: 'SRE-инженер',
-    shortTitle: 'SRE-инженер',
-    evolutionKind: 'transition',
-    evolutionLabel: 'Смежная IT-профессия',
-    tagline: 'Надёжность распределённых систем, производительность TCP и observability',
-    description:
-      'Сильная сетевая диагностика и понимание TCP/BGP — фундамент SRE. Дополните их облачной инфраструктурой, автоматизацией и практиками SLO/постмортемов.',
-    criticalNodeIds: [
-      'net-basics',
-      'linux-net',
-      'osi-tcpip',
-      'ip-addressing',
-      'routing',
-      'bgp-wan',
-      'transport-protocols',
-      'network-services',
-      'cloud-virtual-net',
-      'net-automation',
-      'monitoring-diagnostics',
-    ],
-    supportingNodeIds: ['network-design', 'network-security'],
-    bridgeSkills: [
-      'Error Budgets, SLO/SLI, хаос-инжиниринг и разбор инцидентов (RCA)',
-      'Глубокий профилинг Linux-стека (eBPF) и глобальная балансировка',
-    ],
-    forkY: 424,
-    accentHexLight: '#b45309',
-    accentHexDark: '#fbbf24',
-  },
+
+  /* 4. ADJACENT IT PROFESSIONS (Honest bounded network contribution!) */
   {
     id: 'sysadmin',
     code: 'ROLE-SYS',
+    category: 'adjacent',
+    categoryLabel: 'Смежная профессия',
     title: 'Системный администратор',
     shortTitle: 'Системный админ',
-    evolutionKind: 'transition',
-    evolutionLabel: 'Инфраструктурный профиль',
-    tagline: 'Серверы, корпоративные сервисы, Wi-Fi, телефония и поддержка офиса',
+    tagline: 'Серверная инфраструктура, офисные сети, каталоги пользователей и сервисы',
     description:
-      'Оптимальный профиль для универсального инфраструктурного инженера: сочетание сетей доступа, Linux, DNS/DHCP, Wi-Fi, IP-телефонии и базовой безопасности.',
+      'Переход в универсальную эксплуатацию: сети доступа, Linux, DNS/DHCP, Wi-Fi и телефония дают сильную половину профессии, но не заменяют администрирование серверов и виртуализации.',
+    networkWeightPercent: 50,
+    qualificationBoundaryNote:
+      'Демонстрационная оценка модели, не подтверждение квалификации. Сетевые компетенции составляют ~50% роли; вторая половина — серверные ОС, каталоги (AD/FreeIPA), виртуализация, СХД и резервное копирование.',
     criticalNodeIds: [
       'net-basics',
       'linux-net',
@@ -703,48 +831,123 @@ export const CAREER_ROLES: CareerRolePath[] = [
       'monitoring-diagnostics',
     ],
     supportingNodeIds: ['routing', 'net-automation'],
-    bridgeSkills: [
-      'Каталоги пользователей (AD / FreeIPA), виртуализация и резервное копирование',
-      'Управление рабочими станциями и инвентаризация активов',
+    nonNetworkCoreSkills: [
+      'Администрирование Linux/Windows Server, Active Directory / FreeIPA',
+      'Виртуализация (Proxmox/VMware/KVM), СХД и стратегии бэкапов',
     ],
-    forkY: 492,
-    accentHexLight: '#334155',
+    panoramaY: 344,
+    accentHexLight: '#475569',
     accentHexDark: '#94a3b8',
   },
   {
-    id: 'ot-engineer',
-    code: 'ROLE-OT',
-    title: 'Инженер промышленных сетей / OT',
-    shortTitle: 'Пром. сети / OT',
-    evolutionKind: 'deepening',
-    evolutionLabel: 'Индустриальная ветка',
-    tagline: 'Заводы, энергетика, детерминированные кольца и защита АСУ ТП',
+    id: 'cloud-engineer',
+    code: 'ROLE-CLD',
+    category: 'adjacent',
+    categoryLabel: 'Смежная профессия',
+    title: 'Cloud Engineer',
+    shortTitle: 'Cloud Engineer',
+    tagline: 'Облачная архитектура, VPC, IAM, управляемые сервисы и IaC',
     description:
-      'Специализированное развитие сетевого инженера: физика оптики и PoE, отказоустойчивые кольца MRP/HSR, синхронизация PTP и строгая кибербезопасность OT.',
+      'Сети, CIDR, DNS и BGP дают мощный старт в облаках, но полноценный Cloud Engineer также проектирует IAM, вычисления, управляемые БД, Terraform и FinOps.',
+    networkWeightPercent: 45,
+    qualificationBoundaryNote:
+      'Демонстрационная оценка модели, не подтверждение квалификации. Сетевые и облачно-сетевые знания закрывают ~45% профессии; остальные ~55% требуют отдельного облачного трека (IAM, Terraform, Compute/Storage, FinOps).',
     criticalNodeIds: [
       'net-basics',
-      'cables-optics-poe',
+      'linux-net',
       'osi-tcpip',
-      'switching',
       'ip-addressing',
       'routing',
-      'industrial-networks',
+      'bgp-wan',
+      'network-services',
+      'cloud-virtual-net',
+      'net-automation',
+      'network-security',
+    ],
+    supportingNodeIds: ['network-design', 'monitoring-diagnostics'],
+    nonNetworkCoreSkills: [
+      'Terraform / OpenTofu и модульная инфраструктура как код (IaC)',
+      'Cloud IAM, управляемые БД/очереди, объектные хранилища и FinOps',
+    ],
+    panoramaY: 402,
+    accentHexLight: '#0284c7',
+    accentHexDark: '#38bdf8',
+  },
+  {
+    id: 'devops',
+    code: 'ROLE-DVO',
+    category: 'adjacent',
+    categoryLabel: 'Смежная профессия',
+    title: 'DevOps-инженер',
+    shortTitle: 'DevOps-инженер',
+    tagline: 'Автоматизация доставки приложений, контейнеры, CI/CD и облачная среда',
+    description:
+      'Понимание сетей, Linux и DNS избавляет от «чёрных ящиков» в Kubernetes и CI/CD, но само по себе не делает вас DevOps — впереди отдельное ядро контейнеров, релизов и IaC.',
+    networkWeightPercent: 35,
+    qualificationBoundaryNote:
+      'Демонстрационная оценка модели, не подтверждение квалификации. Сетевая база закрывает ~35% квалификации DevOps; остальные ~65% — контейнеры, Kubernetes, CI/CD-конвейеры, GitOps, IaC и культура релизов.',
+    criticalNodeIds: [
+      'net-basics',
+      'linux-net',
+      'osi-tcpip',
+      'ip-addressing',
+      'transport-protocols',
+      'network-services',
+      'cloud-virtual-net',
+      'net-automation',
       'network-security',
       'monitoring-diagnostics',
     ],
-    supportingNodeIds: ['wireless'],
-    bridgeSkills: [
-      'Модель Пердью, стандарт IEC 62443 и аудит промышленных протоколов',
-      'ПНР на объектах, ЭМС-требования и резервирование ПЛК',
+    supportingNodeIds: ['routing'],
+    nonNetworkCoreSkills: [
+      'Docker, Kubernetes (Pods, Helm, операторы) и оркестрация контейнеров',
+      'CI/CD-пайплайны (GitHub Actions / GitLab CI), GitOps и управление секретами',
+      'Инфраструктура как код (Terraform) и сборка/доставка артефактов',
     ],
-    forkY: 560,
-    accentHexLight: '#c2410c',
-    accentHexDark: '#fb923c',
+    panoramaY: 460,
+    accentHexLight: '#6d28d9',
+    accentHexDark: '#a78bfa',
+  },
+  {
+    id: 'sre',
+    code: 'ROLE-SRE',
+    category: 'adjacent',
+    categoryLabel: 'Смежная профессия',
+    title: 'SRE-инженер',
+    shortTitle: 'SRE-инженер',
+    tagline: 'Надёжность распределённых систем, производительность, SLO и инженерия отказов',
+    description:
+      'Сильная сетевая диагностика, TCP/QUIC и наблюдаемость — ценная опора SRE, но профессия также требует разработки на Go/Python, распределённых систем и управления Error Budget.',
+    networkWeightPercent: 40,
+    qualificationBoundaryNote:
+      'Демонстрационная оценка модели, не подтверждение квалификации. Сетевые и диагностические компетенции закрывают ~40% профиля SRE; остальные ~60% — системное программирование, распределённые БД, SLO/SLI и хаос-инжиниринг.',
+    criticalNodeIds: [
+      'net-basics',
+      'linux-net',
+      'osi-tcpip',
+      'ip-addressing',
+      'routing',
+      'bgp-wan',
+      'transport-protocols',
+      'network-services',
+      'cloud-virtual-net',
+      'net-automation',
+      'monitoring-diagnostics',
+    ],
+    supportingNodeIds: ['network-design', 'network-security'],
+    nonNetworkCoreSkills: [
+      'Разработка инструментов надёжности (Go / Python) и профилинг ядра (eBPF)',
+      'Распределённые системы, консенсус, очереди и деградация под нагрузкой',
+      'Практики SLO/SLI, Error Budgets, постмортемы и хаос-тестирование',
+    ],
+    panoramaY: 518,
+    accentHexLight: '#b45309',
+    accentHexDark: '#fbbf24',
   },
 ];
 
 /* -------------------------------------------------------------------------- */
-/* MASTERY & ROLE TRANSITION HELPERS                                          */
+/* MASTERY & HONEST ROLE READINESS HELPERS                                    */
 /* -------------------------------------------------------------------------- */
 export function resolveNodeMastery(
   node: AcademyNode,
@@ -800,10 +1003,12 @@ export interface RoleReadinessSummary {
   practicedCount: number;
   studiedCount: number;
   unstartedCount: number;
-  /** Verified-only readiness % (strict — never inflated by theory reading alone) */
-  verifiedPercent: number;
-  /** Including practiced + studied exposure % */
-  exposurePercent: number;
+  /** % of the NETWORK portion verified (0–100%) */
+  networkVerifiedPercent: number;
+  /** % of the NETWORK portion with practice/theory exposure */
+  networkExposurePercent: number;
+  /** Honest capped contribution to the ENTIRE target profession (never exceeds role.networkWeightPercent) */
+  overallProfessionVerifiedPercent: number;
   nextRecommendedNode: AcademyNode | null;
 }
 
@@ -829,18 +1034,25 @@ export function computeRoleReadiness(
   }
 
   const totalCritical = criticalNodes.length;
-  const verifiedPercent = totalCritical > 0 ? Math.round((verifiedCount / totalCritical) * 100) : 0;
-  const exposurePercent =
+  const networkVerifiedPercent =
+    totalCritical > 0 ? Math.round((verifiedCount / totalCritical) * 100) : 0;
+  const networkExposurePercent =
     totalCritical > 0
-      ? Math.round(((verifiedCount + practicedCount * 0.65 + studiedCount * 0.25) / totalCritical) * 100)
+      ? Math.round(
+          ((verifiedCount + practicedCount * 0.65 + studiedCount * 0.25) / totalCritical) * 100
+        )
       : 0;
+  const overallProfessionVerifiedPercent = Math.round(
+    (networkVerifiedPercent / 100) * role.networkWeightPercent
+  );
 
-  // Next recommended critical node: prefer studied/practiced (closest to confirmation), then first unstarted whose prerequisites are mostly done
   const inProgress = criticalNodes.find((n) => {
     const st = masteryByNodeId[n.id];
     return st === 'practiced' || st === 'studied';
   });
-  const firstUnstarted = criticalNodes.find((n) => (masteryByNodeId[n.id] ?? 'unstarted') === 'unstarted');
+  const firstUnstarted = criticalNodes.find(
+    (n) => (masteryByNodeId[n.id] ?? 'unstarted') === 'unstarted'
+  );
   const nextRecommendedNode = inProgress ?? firstUnstarted ?? null;
 
   return {
@@ -850,8 +1062,9 @@ export function computeRoleReadiness(
     practicedCount,
     studiedCount,
     unstartedCount,
-    verifiedPercent,
-    exposurePercent,
+    networkVerifiedPercent,
+    networkExposurePercent,
+    overallProfessionVerifiedPercent,
     nextRecommendedNode,
   };
 }
