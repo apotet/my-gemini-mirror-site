@@ -1,9 +1,12 @@
 import copy
+from contextlib import contextmanager, redirect_stdout
 import io
 import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
+from types import SimpleNamespace
 import sys
 import tempfile
 import unittest
@@ -220,6 +223,193 @@ class HubTests(unittest.TestCase):
             self.assertEqual(result['report'], previous['report'])
             self.assertEqual(result['usage'], previous['usage'])
             self.assertNotIn('untrusted text', json.dumps(result))
+
+
+class LifecycleTests(unittest.TestCase):
+    @contextmanager
+    def lifecycle(self, live='true', terms='true', executable=False, missing_key=False,
+                  fail_reservation=False, fail_model=False):
+        # Synthetic owner event is an offline fixture, never a real dispatch or gate bypass.
+        # Both HTTP entry points are replaced; all credentials are canaries.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fixture, work, runner = [root / name for name in ('fixture', 'work', 'runner')]
+            for path in (fixture, work, runner):
+                path.mkdir()
+            def git(*args):
+                return subprocess.check_output(['git', *args], cwd=fixture,
+                                               stderr=subprocess.DEVNULL).decode().strip()
+            git('init', '-q')
+            git('config', 'user.name', 'test')
+            git('config', 'user.email', 'test@example.com')
+            (fixture / 'src').mkdir()
+            (fixture / 'src/code.txt').write_text('static evidence; never executed\n')
+            if executable:
+                script = fixture / 'unused-script'
+                script.write_text('#!/bin/sh\necho MUST_NOT_EXECUTE\n')
+                script.chmod(0o755)
+            git('add', '.')
+            git('commit', '-qm', 'lifecycle fixture')
+            sha, tree = git('rev-parse', 'HEAD'), git('rev-parse', 'HEAD^{tree}')
+            git('checkout', '--detach', sha)
+            git('remote', 'add', 'origin', 'https://github.com/apotet/netops-academy.git')
+            spec = dict(repository='apotet/netops-academy', ref='refs/pull/4/head',
+                        sha=sha, tree=tree, pr=4, base=sha, paths=['src'],
+                        adapter='zai-coding-plan', task='Offline lifecycle evidence only')
+            task = {'user': {'id': hub.OWNER_ID},
+                    'body': 'Central-Audit:\n```json\n' + json.dumps(spec) + '\n```'}
+            (work / 'config').mkdir()
+            (work / 'config/central-audit-repositories.json').write_text(json.dumps([spec['repository']]))
+            event = root / 'event.json'
+            event.write_text(json.dumps({'sender': {'id': hub.OWNER_ID},
+                                        'inputs': {'issue': '621', 'live': live, 'ci_terms_confirmed': terms}}))
+            env = dict(PATH=os.environ['PATH'], GITHUB_REPOSITORY=hub.HOST,
+                       GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_REF='refs/heads/main',
+                       GITHUB_ACTOR='apotet', GITHUB_TRIGGERING_ACTOR='apotet',
+                       GITHUB_RUN_ATTEMPT='1', GITHUB_EVENT_PATH=str(event),
+                       GITHUB_RUN_ID='offline-fixture', RUNNER_TEMP=str(runner),
+                       GH_TOKEN='github-canary')
+            if not missing_key:
+                env['ZHIPU_API_KEY'] = 'model-canary'
+            state = SimpleNamespace(comments=[], requests=[], sends=[], work=work,
+                                    checkout=runner / 'central-target', spec=spec)
+            def json_response(obj):
+                return io.BytesIO(json.dumps(obj).encode())
+            def github(request, timeout):
+                self.assertTrue(request.full_url.startswith('https://api.github.com/repos/apotet/'))
+                self.assertEqual(timeout, 60)
+                state.requests.append(request)
+                path = hub.urllib.parse.urlsplit(request.full_url).path
+                if path.endswith('/issues/621'):
+                    return json_response(task)
+                if path.endswith('/comments'):
+                    if request.get_method() == 'POST':
+                        if fail_reservation:
+                            raise hub.urllib.error.HTTPError('https://credential-canary', 403,
+                                                             'credential-canary', {}, None)
+                        state.comments.append({'user': {'type': 'Bot'}, **json.loads(request.data)})
+                        return json_response(state.comments[-1])
+                    return json_response(state.comments)
+                if '/commits/' in path:
+                    return json_response({'sha': sha, 'commit': {'tree': {'sha': tree}}})
+                if '/pulls/' in path:
+                    return json_response({'state': 'open',
+                        'head': {'repo': {'full_name': spec['repository']}, 'sha': sha},
+                        'base': {'repo': {'full_name': spec['repository']}, 'sha': sha}})
+                return json_response({'full_name': spec['repository'], 'owner': {'id': hub.OWNER_ID}, 'private': False})
+            def model(request, timeout):
+                state.sends.append(request)
+                self.assertEqual(request.full_url, hub.ENDPOINT)
+                self.assertNotIn('model-canary', request.data.decode())
+                self.assertNotIn('github-canary', request.data.decode())
+                self.assertEqual(len(state.comments), 1)  # durable reservation precedes mock send
+                if fail_model:
+                    raise TimeoutError('credential-canary')
+                return json_response({'choices': [{'finish_reason': 'stop', 'message': {
+                    'content': 'MOCK ONLY: REVIEW; dynamic checks UNVERIFIED\nAUDIT_STATUS: COMPLETE'}}],
+                    'usage': {'total_tokens': 3}})
+            original_git = hub.git
+            def checkout(repo, *args):
+                if args == ('init', '--quiet'):
+                    shutil.copytree(fixture, repo, dirs_exist_ok=True)
+                    return b''
+                if args[:2] == ('remote', 'add') or args[0] in ('fetch', 'checkout'):
+                    return b''  # local fixture copied above; never network/target execution
+                return original_git(repo, *args)
+            def invoke(mode):
+                output = io.StringIO()
+                with patch.object(sys, 'argv', ['runner', mode]), redirect_stdout(output):
+                    code = hub.run_cli()
+                self.assertNotIn('credential-canary', output.getvalue())
+                return code
+            state.invoke = invoke
+            previous = Path.cwd()
+            os.chdir(work)
+            try:
+                with patch.dict(os.environ, env, clear=True), patch.object(hub, 'git', side_effect=checkout), \
+                     patch.object(hub.urllib.request, 'urlopen', side_effect=github), \
+                     patch.object(hub.urllib.request, 'build_opener', return_value=SimpleNamespace(open=model)):
+                    yield state
+            finally:
+                os.chdir(previous)
+                # Restore fixture directory write permissions for TemporaryDirectory cleanup.
+                for directory, dirs, names in os.walk(runner, followlinks=False):
+                    Path(directory).chmod(0o755)
+                    for name in names:
+                        path = Path(directory) / name
+                        if not path.is_symlink():
+                            path.chmod(0o644)
+
+    def test_full_prepare_then_mock_run_for_exact_boolean_and_string_confirmations(self):
+        for value in ('true', True):
+            with self.subTest(value=value), self.lifecycle(value, value) as state:
+                self.assertEqual(state.invoke('prepare'), 0)
+                self.assertEqual(len(state.sends), 0)
+                self.assertEqual(len(state.comments), 0)
+                self.assertEqual(state.invoke('run'), 0)
+                self.assertEqual(len(state.sends), 1)
+                self.assertEqual(len(state.comments), 1)
+                result = json.loads((state.work / 'central-report/result.json').read_text())
+                self.assertEqual(result['status'], 'completed')
+                self.assertIn('MOCK ONLY', result['report'])
+                # Existing reservation still rejects another invocation before mock send.
+                self.assertEqual(state.invoke('run'), 1)
+                self.assertEqual(len(state.sends), 1)
+                self.assertEqual(len(state.comments), 1)
+
+    def test_false_and_truthy_impostors_never_reserve_or_send(self):
+        for value in (False, 'false', 'True', 1, '1', 'yes', None):
+            for live, terms in ((value, True), (True, value)):
+                with self.subTest(live=live, terms=terms), self.lifecycle(live, terms) as state:
+                    self.assertEqual(state.invoke('prepare'), 0)
+                    self.assertEqual(state.invoke('run'), 1)
+                    result = json.loads((state.work / 'central-report/result.json').read_text())
+                    self.assertEqual(result['stage'], 'live_authorization')
+                    self.assertIs(result['model_started'], False)
+                    self.assertEqual(len(state.sends), 0)
+                    self.assertEqual(len(state.comments), 0)
+
+    def test_readonly_seal_preserves_executable_bits_and_clean_snapshot(self):
+        with self.lifecycle(executable=True) as state:
+            self.assertEqual(state.invoke('prepare'), 0)
+            script = state.checkout / 'unused-script'
+            self.assertEqual(script.stat().st_mode & 0o777, 0o555)
+            self.assertFalse(state.checkout.stat().st_mode & 0o222)
+            self.assertEqual(state.invoke('run'), 0)
+            self.assertEqual(len(state.sends), 1)
+
+    def test_reservation_http_failure_is_explicit_and_premodel(self):
+        with self.lifecycle(fail_reservation=True) as state:
+            self.assertEqual(state.invoke('prepare'), 0)
+            self.assertEqual(state.invoke('run'), 1)
+            result = json.loads((state.work / 'central-report/result.json').read_text())
+            self.assertEqual(result['status'], 'failed')
+            self.assertEqual(result['stage'], 'reservation')
+            self.assertEqual(result['http_status'], 403)
+            self.assertIs(result['model_started'], False)
+            self.assertEqual(len(state.sends), 0)
+            self.assertNotIn('credential-canary', json.dumps(result))
+
+    def test_missing_key_proves_no_transport_send_but_keeps_reservation(self):
+        with self.lifecycle(missing_key=True) as state:
+            self.assertEqual(state.invoke('prepare'), 0)
+            self.assertEqual(state.invoke('run'), 1)
+            result = json.loads((state.work / 'central-report/result.json').read_text())
+            self.assertEqual(result['stage'], 'model_request_validation')
+            self.assertIs(result['model_started'], False)
+            self.assertEqual(len(state.sends), 0)
+            self.assertEqual(len(state.comments), 1)
+
+    def test_mock_transport_timeout_is_uncertain_and_never_retried(self):
+        with self.lifecycle(fail_model=True) as state:
+            self.assertEqual(state.invoke('prepare'), 0)
+            self.assertEqual(state.invoke('run'), 1)
+            result = json.loads((state.work / 'central-report/result.json').read_text())
+            self.assertEqual(result['stage'], 'model_transport')
+            self.assertEqual(result['model_started'], 'unknown')
+            self.assertEqual(len(state.sends), 1)
+            self.assertEqual(len(state.comments), 1)
+            self.assertNotIn('credential-canary', json.dumps(result))
 
 
 if __name__ == '__main__':

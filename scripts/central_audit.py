@@ -80,6 +80,27 @@ def authorize(event, env):
             'Only owner manual first-attempt dispatch from trusted main is allowed')
 
 
+def require_live_confirmation(inputs):
+    # workflow_dispatch input representations can differ between callers/contexts.
+    # Accept only literal Boolean true or its exact event-input string; no truthiness.
+    def confirmed(value):
+        return value is True or (type(value) is str and value == 'true')
+    require(confirmed(inputs.get('live')) and confirmed(inputs.get('ci_terms_confirmed')),
+            'One live attempt and CI terms confirmation required')
+
+
+def seal_checkout(repo):
+    # Removing write permission must preserve tracked executable bits; otherwise the
+    # second snapshot sees a dirty checkout even when the source did not change.
+    for directory, dirs, names in os.walk(repo, followlinks=False):
+        for name in names:
+            path = Path(directory) / name
+            if not path.is_symlink():
+                path.chmod(path.stat().st_mode & ~0o222)
+        path = Path(directory)
+        path.chmod(path.stat().st_mode & ~0o222)
+
+
 def parse_task(task, allowed):
     require(not task.get('pull_request') and task.get('user', {}).get('id') == OWNER_ID,
             'Owner-authored Issue required')
@@ -194,6 +215,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def model_request(bundle, key, send=None):
+    global STAGE, MODEL_MAY_HAVE_STARTED
+    STAGE = 'model_request_validation'
     require(bool(key), 'Missing hub Coding Plan credential')
     payload = {'model': 'glm-5.4', 'stream': False, 'temperature': 0,
                'messages': [
@@ -206,8 +229,10 @@ def model_request(bundle, key, send=None):
                                      headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key})
     if send is None:
         send = urllib.request.build_opener(NoRedirect()).open
+    STAGE, MODEL_MAY_HAVE_STARTED = 'model_transport', True
     with send(request, timeout=600) as response:
         data = json.load(response)
+    STAGE = 'model_response'
     choice = data['choices'][0]
     answer = choice['message']['content']
     require(isinstance(answer, str), 'Missing model answer; outcome uncertain')
@@ -259,12 +284,7 @@ def main():
     bundle = snapshot(spec, repo)
     if args.mode == 'prepare':
         STAGE = 'seal_checkout'
-        for directory, dirs, names in os.walk(repo, followlinks=False):
-            for name in names:
-                path = Path(directory) / name
-                if not path.is_symlink():
-                    path.chmod(0o444)
-            Path(directory).chmod(0o555)
+        seal_checkout(repo)
     # No working-tree reads by model: raw blobs are a static data snapshot.
     digest = hashlib.sha256(json.dumps(bundle, sort_keys=True).encode()).hexdigest()
     if args.mode == 'prepare':
@@ -275,8 +295,7 @@ def main():
     expected = json.loads((report / 'snapshot.json').read_text())['sha256']
     require(digest == expected, 'Task/source changed since preflight')
     STAGE = 'live_authorization'
-    require(inputs.get('live') == 'true' and inputs.get('ci_terms_confirmed') == 'true',
-            'One live attempt and CI terms confirmation required')
+    require_live_confirmation(inputs)
     STAGE = 'target_reverify'
     verify_remote(spec, api)  # Last remote check before reservation/model call.
     run_url = f"https://github.com/{HOST}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
@@ -284,16 +303,17 @@ def main():
     reserve(host, issue, run_url)
     (report / 'result.json').write_text(json.dumps({'status': 'interrupted', 'model_started': 'unknown',
                                                   'note': 'Reserved; uncertain outcome; never retry.'}))
-    STAGE, MODEL_MAY_HAVE_STARTED = 'model_request', True
+    STAGE = 'model_request_validation'
     result = model_request(bundle, os.environ.get('ZHIPU_API_KEY', ''))
     STAGE = 'result_write'
     (report / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=2))
     require(result['status'] == 'completed', 'Incomplete audit; inspect report; no retry')
 
 
-if __name__ == '__main__':
+def run_cli():
     try:
         main()
+        return 0
     except Exception as exc:
         # Exceptions may contain HTTP bodies, credentials or source; never log them.
         try:
@@ -301,4 +321,8 @@ if __name__ == '__main__':
         except Exception:
             pass  # Even a filesystem failure must never print raw exception details.
         print('UNVERIFIED: central audit stopped at stage ' + STAGE + '; no automatic retry.')
-        raise SystemExit(1)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(run_cli())
