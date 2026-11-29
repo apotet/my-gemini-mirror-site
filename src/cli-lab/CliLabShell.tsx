@@ -1,3 +1,4 @@
+import { useLocalWorkspaceDisplay } from '../components/WorkspaceDisplay';
 import React, { useLayoutEffect, useId, useEffect, useMemo, useRef, useState } from 'react';
 import './fullscreen.css';
 import { TopologyPanel } from './components/TopologyPanel';
@@ -192,6 +193,7 @@ export const CliLabShell: React.FC<{ initialScenarioId?: string; experimentalTop
   const [tick, setTick] = useState(0);
   const [selectedDeviceId, setSelectedDeviceId] = useState(scenario.initialState.activeDeviceId);
   const [fullscreen, setFullscreen] = useState(false);
+  useLocalWorkspaceDisplay(fullscreen, () => setFullscreen(false));
   const [topologyCollapsed, setTopologyCollapsed] = useState(true);
   const [topologyLayerChoice, setTopologyLayerChoice] = useState<TopologyLayerChoice>('auto');
   const [fullscreenPanel, setFullscreenPanel] = useState<'task' | 'topology' | null>(null);

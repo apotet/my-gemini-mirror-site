@@ -1,3 +1,4 @@
+import { useLocalWorkspaceDisplay } from '../../components/WorkspaceDisplay';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -108,6 +109,7 @@ export const ConceptAcademy: React.FC<ConceptSharedProps> = ({
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('node');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  useLocalWorkspaceDisplay(isFullscreen, () => setIsFullscreen(false));
 
   // Escape key closes fullscreen cleanly
   useEffect(() => {
