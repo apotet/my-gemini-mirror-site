@@ -1,3 +1,4 @@
+import { WorkspaceDisplayControls } from './WorkspaceDisplay';
 import React, { useState } from 'react';
 import {
   Layers,
@@ -52,7 +53,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/90 dark:bg-[#07111f]/90 border-b border-slate-200 dark:border-cyan-500/20 backdrop-blur-xl transition-colors">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-3 xl:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-1.5 xl:gap-4">
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-3 xl:px-3 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-1.5 xl:gap-4">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 lg:min-w-[100px] xl:min-w-0">
           <button
             onClick={() => handleTabClick('exam')}
@@ -63,7 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </div>
 
-        <nav className="hidden lg:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900/60 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <nav className="hidden xl:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900/60 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id || (tab.id === 'theory' && activeTab === 'osi');
             return (
@@ -99,6 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           <LanguageControl />
+          <WorkspaceDisplayControls />
 
           <button
             onClick={onToggleTheme}
@@ -116,7 +118,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             type="button"
-            className="lg:hidden p-2 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center cursor-pointer"
+            className="xl:hidden p-2 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center cursor-pointer"
             aria-label={mobileMenuOpen ? "Закрыть меню" : "Открыть меню"}
             aria-expanded={mobileMenuOpen}
           >
@@ -126,7 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {mobileMenuOpen && (
-        <div className="lg:hidden p-4 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#07111f]/98 backdrop-blur-2xl space-y-3 shadow-2xl">
+        <div className="xl:hidden p-4 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#07111f]/98 backdrop-blur-2xl space-y-3 shadow-2xl">
           <div className="space-y-1.5">
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id || (tab.id === 'theory' && activeTab === 'osi');

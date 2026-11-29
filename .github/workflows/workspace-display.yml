@@ -1,0 +1,40 @@
+name: Workspace display browser regression
+on:
+  pull_request:
+    paths:
+      - 'src/components/WorkspaceDisplay.tsx'
+      - 'src/components/workspace-display.css'
+      - 'src/components/Navbar.tsx'
+      - 'src/cli-lab/CliLabShell.tsx'
+      - 'src/courses-prototypes/**'
+      - 'src/main.tsx'
+      - 'scripts/workspace-display.browser.mjs'
+      - '.github/workflows/workspace-display.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Verify workspace display
+        shell: bash
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 3000 > /tmp/netops-preview.log 2>&1 &
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://localhost:3000/my-gemini-mirror-site/ > /dev/null
+          export NETOPS_CHROMIUM_PATH="$(node --input-type=module -e 'import {chromium} from "playwright"; console.log(chromium.executablePath())')"
+          node scripts/workspace-display.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-display-screenshots
+          path: /tmp/netops-workspace-display

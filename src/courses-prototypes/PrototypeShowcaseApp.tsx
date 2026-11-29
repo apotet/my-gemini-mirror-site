@@ -1,3 +1,4 @@
+import { WorkspaceDisplayControls } from '../components/WorkspaceDisplay';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Download,
@@ -429,6 +430,7 @@ export const PrototypeShowcaseApp: React.FC = () => {
                 <span>ZIP</span>
               </a>
 
+              <WorkspaceDisplayControls />
               {/* Theme Toggle */}
               <button
                 type="button"
@@ -468,6 +470,7 @@ export const PrototypeShowcaseApp: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+              <WorkspaceDisplayControls />
               <button
                 type="button"
                 onClick={() => setIsDark((prev) => !prev)}
