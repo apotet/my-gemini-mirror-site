@@ -117,7 +117,7 @@ export function WorkspaceDisplayControls() {
       {mode === 'window' ? <Maximize2 size={16} /> : <Minimize2 size={16} />}
     </button>
     <button type="button" data-workspace-focus aria-label="Режим концентрации NetOps" aria-pressed={mode === 'focus'}
-      title="Концентрация: скрыть подвал и расширить рабочую область. Выход — Esc."
+      title="Концентрация: скрыть навигацию и подвал. Выход — Esc."
       onClick={event => display.toggle(false, event.currentTarget)}><Focus size={16} /></button>
   </div>;
 }
