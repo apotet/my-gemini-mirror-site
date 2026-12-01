@@ -203,6 +203,19 @@ def kimi_http_status(value):
     return value if type(value) is int and 100 <= value <= 599 else None
 
 
+def kimi_curl_http_status(stdout):
+    # Curl stdout is reserved for --write-out; the body and headers go to files.
+    # TimeoutExpired.stdout can be bytes even when subprocess.run uses text mode.
+    if isinstance(stdout, bytes):
+        try:
+            stdout = stdout.decode('ascii')
+        except UnicodeDecodeError:
+            return None
+    if isinstance(stdout, str) and len(stdout) == 3 and stdout.isascii() and stdout.isdecimal():
+        return kimi_http_status(int(stdout))
+    return None
+
+
 class KimiFailure(ValueError):
     def __init__(self, stage, http_status=None):
         self.stage = kimi_failure_stage(stage)
@@ -237,14 +250,18 @@ def infer(task, messages, output_dir, timeout):
         request_file.write_bytes(data)
         raw, headers = temp/'response.sse', temp/'headers.tmp'
         auth=('x-goog-api-key: ' if model.provider in GOOGLE_PROVIDERS else 'Authorization: Bearer ')+key
-        result = subprocess.run(['curl','-q','--silent','--show-error','--no-buffer','--retry','0',
-            '--max-time',str(timeout),'--proto','=https','--output',str(raw),'--dump-header',str(headers),
-            '--write-out','%{http_code}',model.endpoint,
-            '--header',auth,'--header','Content-Type: application/json',
-            '--data-binary','@'+str(request_file)],capture_output=True,text=True,timeout=timeout+15)
+        try:
+            result = subprocess.run(['curl','-q','--silent','--show-error','--no-buffer','--retry','0',
+                '--max-time',str(timeout),'--proto','=https','--output',str(raw),'--dump-header',str(headers),
+                '--write-out','%{http_code}',model.endpoint,
+                '--header',auth,'--header','Content-Type: application/json',
+                '--data-binary','@'+str(request_file)],capture_output=True,text=True,timeout=timeout+15)
+        except subprocess.TimeoutExpired as exc:
+            if model.provider != 'kimi':
+                raise
+            raise KimiFailure('transport', kimi_curl_http_status(exc.stdout)) from None
         status = result.stdout
-        kimi_status = (kimi_http_status(int(status)) if model.provider == 'kimi' and
-                       len(status) == 3 and status.isascii() and status.isdecimal() else None)
+        kimi_status = kimi_curl_http_status(status) if model.provider == 'kimi' else None
         with kimi_stage(model.provider,'transport',kimi_status):
             billing = {}
             if headers.exists():

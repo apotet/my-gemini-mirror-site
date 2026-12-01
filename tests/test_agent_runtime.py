@@ -176,6 +176,11 @@ class Runtime(unittest.TestCase):
             ('http-503',0,'503',marker.encode(),'transport',503),
             ('curl-timeout',28,'000',marker.encode(),'transport',None),
             ('subprocess-timeout',None,None,None,'transport',None),
+            ('subprocess-timeout-status',None,b'200',marker.encode(),'transport',200),
+            ('subprocess-timeout-partial-status',None,b'20',marker.encode(),'transport',None),
+            ('subprocess-timeout-no-http',None,b'000',marker.encode(),'transport',None),
+            ('subprocess-timeout-body-ends-in-status',None,b'',b'untrusted body 200','transport',None),
+            ('subprocess-timeout-mixed-stdout',None,b'prefix 200',b'','transport',None),
             ('bad-status',0,stderr,marker.encode(),'transport',None),
             ('missing-done',0,'200',stream(marker,done=False),'response_decode',200),
             ('bad-utf8',0,'200',b'\xff','response_decode',200),
@@ -206,7 +211,9 @@ class Runtime(unittest.TestCase):
                     self.assertEqual(saved['calls'][-1]['status'],'reserved')
                     self.assertTrue(saved['calls'][-1]['budget_reservation'])
                     if exit_code is None:
-                        raise subprocess.TimeoutExpired(argv,1,output=marker,stderr=stderr)
+                        if body is not None:
+                            Path(argv[argv.index('--output')+1]).write_bytes(body)
+                        raise subprocess.TimeoutExpired(argv,1,output=status,stderr=stderr+' 200')
                     Path(argv[argv.index('--dump-header')+1]).write_text('X-Mock: '+header)
                     Path(argv[argv.index('--output')+1]).write_bytes(body)
                     return subprocess.CompletedProcess(argv,exit_code,status,stderr)
