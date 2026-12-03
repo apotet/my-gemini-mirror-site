@@ -152,3 +152,67 @@
 - § 5.5 IPv6, EUI-64 и SLAAC (встроенный тренажёр IPv6).
 
 Канонический шаблон вёрстки и типографики: `net05-5-1-preview-v2/EDITORIAL_DESIGN_SYSTEM.md`, v2.1, коммит `3b3facb`, Source Serif 4 + Manrope + JetBrains Mono. Заменяет прежний ориентир типографики Playfair Display. Структура утверждена владельцем с целью покрытия блока IP-адресации CCNA 200-301; полнота покрытия и содержимое шаблона отдельно не проверялись. Решение не является разрешением на публикацию main или запуск новых задач.
+
+## Решение владельца 2026-12-03: актуальная карта развития NetOps Academy
+
+Этот раздел имеет приоритет над прежними планами при расхождении. Только документация; не изменять код, UI #map/#textbook, #practice или apotet/netops. Статусы стенда приведены по сведениям владельца, без новой независимой приёмки.
+
+### Текущий статус стенда
+- Единая платформа #practice + #textbook + #map, EDITORIAL_DESIGN_SYSTEM, Light/Dark.
+- Учебник: готовы NET-05 §5.1 и §5.2, двусторонняя связка § ↔ #practice; готовы спеки §5.3 и SYS-01 §1.1.
+- Network CLI: 56/56 Cisco IOS; опубликован пилот Eltex MES23xx/33xx (1.1, 2.1, 2.2), переключатель Cisco IOS | Eltex MES, строгий CLI по мануалу 4.0.22. Пилот ещё подлежит приёмке.
+- Linux Lab: 15/15, треки 0–2 и 4, ручной ввод без чипов, режим Отработка, тихие двухуровневые подсказки «Застрял?» на 6 пилотных лабах.
+- IP Lab · Подсети работает и связан с NET-05.
+
+### Целевая карта: 21 направление вместо 18
+Синхронизация #map ↔ #textbook; четыре уровня и две сквозные дисциплины. Цикл параграфа: Суть → Вывод команды CLI с разбором → Мини-инцидент на 1 минуту → Переход в тренажёр.
+
+#### 01 · Фундамент
+- NET-01 · Основы сетей и первый вход в сетевой CLI (ping, traceroute, ip neigh; отдельный параграф: режимы >/#/(config)#, running/startup, wr, привилегии 0–15, secret vs password, SSH v2, Cisco IOS ↔ Eltex MES).
+- NET-02 · Кабели, оптика, PoE (ethtool, show interfaces transceiver).
+- SYS-01 · Архитектура Linux и базовый CLI (FHS, права, процессы, systemd, пакеты, диски/LVM).
+
+#### 02 · Ядро L2–L4
+- NET-03 · OSI и TCP/IP (Packet Lab).
+- NET-04 · Коммутация L2 (show vlan, trunk, mac, stp, ловушка allowed vlan add, Cisco IOS ↔ Eltex MES).
+- NET-05 · IP-адресация L3 (CIDR, подсети, VLSM, суммаризация, резерв при росте, RFC 1918, IPv6/SLAAC; §5.1–5.5).
+- NET-06 · TCP, UDP и QUIC (ss -ti, tcpdump).
+- SYS-02 · Сетевой стек Linux (новое: iproute2, VLSM, VLAN eth0.10, DNS, nftables/ufw, NAT MASQUERADE).
+
+#### 03 · Маршруты и сервисы
+- NET-07 · Маршрутизация (show ip route, OSPF, VRRP/HSRP, NAT/PAT).
+- NET-08 · BGP, WAN и VPN (IPsec, WireGuard, SD-WAN).
+- NET-09 · DNS, DHCP, NTP и HTTP/TLS.
+- SYS-03 · Веб-стеки, Reverse Proxy и VPN на Linux (новое: Nginx → Backend → БД, 502/504, Squid/SOCKS5, WireGuard).
+- NET-10 · Беспроводные сети (Wi-Fi 6/7, 802.11r/k/v).
+- NET-11 · IP-телефония и QoS (SIP/RTP, DSCP).
+
+#### 04 · Масштаб и среды
+- ARC-01 · Проектирование сетей (Network Builder).
+- SYS-04 · Контейнеры и оркестрация (новое: namespaces/cgroups, Docker, docker-compose, мостик к K8s).
+- CLD-01 · Облачные сети (Cloud Lab).
+- AUT-01 · Автоматизация, Git и CI/CD (Code Lab + Linux Lab Трек 8).
+- OT-01 · Промышленные сети (MRP/HSR/PRP, PTP, Modbus TCP, IEC 62443).
+
+#### Сквозные дисциплины
+- SEC-X · Безопасность (Port Security, DHCP Snooping, RBAC и кастомные привилегии 2–14, aaa new-model, TACACS+/RADIUS, RSA 2048+ / scrypt, Linux-харденинг: sudoers, sshd_config, UFW allow → enable, NGFW, IPsec/WireGuard, 802.1X, Zero Trust).
+- OPS-X · Диагностика и Observability (ping, tcpdump/Wireshark, journalctl, SNMP, NetFlow, gNMI, RCA).
+
+### Linux Lab: целевой план 15 → 42 сценария + Sandbox
+Сохранить текущие scenarioRef ID. Конвейер: спека + двухуровневые подсказки + ≥1 продовая ловушка → реализация → аудит.
+
+- Волна 1 (NetOps-ядро): 1.4 sudoers; 2.4 cron/timers; 4.4 VLSM; 4.5 VLAN eth0.10; 4.6 DNS + tcpdump; 5.1 SSH hardening; 5.2 UFW/nftables и allow → enable; 5.3 ip_forward + NAT MASQUERADE; 9.2 стык Linux + Cisco VLAN/VLSM.
+- Волна 2 (Прод, веб, VPN и логи): 6.1 Nginx Reverse Proxy; 6.2 502/504; 6.3 HTTPS/TLS; 6.4 Squid/SOCKS5; 7.1 WireGuard Site-to-Site; 7.2 авария туннеля / MTU; 8.1 конвейеры логов; 9.3 strongSwan IPsec ↔ Cisco ISR.
+- Волна 3 (Диски, DevOps, Capstone и Sandbox): 3.1–3.4 apt/dnf, fstab, inodes df -i, LVM; 8.2–8.6 Bash, Git rollback, curl -v/scp/rsync, Docker, docker-compose + CI/CD YAML; 10.1–10.2 SRE War-Room Capstone I & II; Sandbox (4 Linux-узла + коммутатор).
+
+Примечание к численности: перечислены 9 + 8 + 11 = 28 ID, без Sandbox. При отсутствии пересечений с текущими 15 это 43, а не 42. Цель владельца 42 сохранена; сверить реестр и уточнить численность перед реализацией, не исключать сценарии самостоятельно.
+
+### Network CLI и механики учебника
+- Eltex MES: приёмка пилота 1.1, 2.1, 2.2 → поэтапное расширение треков без изменения адаптера cisco-ios/.
+- Мини-квиз «Порядок команд (1 → 2)»: ufw allow → enable, nginx -t → reload, vlan 20 → allowed vlan add 20.
+- Живая клиентская проверка SSH: R2 → ssh -l admin R1.
+
+### Правила и критерии релиза
+- Ссылки в #practice только на реально принятые треки/лабы; остальное — «В разработке».
+- Релиз в apotet/netops только после завершения NET-05 §5.1–5.5, сквозной проверки #textbook ↔ #practice и явного GO владельца.
+- Обновление ROADMAP не является запуском реализации или разрешением на релиз.
