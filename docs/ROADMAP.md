@@ -161,7 +161,7 @@
 - Единая платформа #practice + #textbook + #map, EDITORIAL_DESIGN_SYSTEM, Light/Dark.
 - Учебник: готовы NET-05 §5.1 и §5.2, двусторонняя связка § ↔ #practice; готовы спеки §5.3 и SYS-01 §1.1.
 - Network CLI: 56/56 Cisco IOS; опубликован пилот Eltex MES23xx/33xx (1.1, 2.1, 2.2), переключатель Cisco IOS | Eltex MES, строгий CLI по мануалу 4.0.22. Пилот ещё подлежит приёмке.
-- Linux Lab: 15/15, треки 0–2 и 4, ручной ввод без чипов, режим Отработка, тихие двухуровневые подсказки «Застрял?» на 6 пилотных лабах.
+- Linux Lab: 15/15, треки 0–2 и 4, строго ручной ввод без чипов, режим Отработка, тихие двухуровневые подсказки «Застрял?» на 6 пилотных лабах.
 - IP Lab · Подсети работает и связан с NET-05.
 
 ### Целевая карта: 21 направление вместо 18
@@ -169,14 +169,14 @@
 
 #### 01 · Фундамент
 - NET-01 · Основы сетей и первый вход в сетевой CLI (ping, traceroute, ip neigh; отдельный параграф: режимы >/#/(config)#, running/startup, wr, привилегии 0–15, secret vs password, SSH v2, Cisco IOS ↔ Eltex MES).
-- NET-02 · Кабели, оптика, PoE (ethtool, show interfaces transceiver).
+- NET-02 · Кабели, оптика, PoE (ethtool, show interfaces transceiver; боевые инциденты: PoE-камера не включается/перезапускается; растут CRC / порт флапает).
 - SYS-01 · Архитектура Linux и базовый CLI (FHS, права, процессы, systemd, пакеты, диски/LVM).
 
 #### 02 · Ядро L2–L4
 - NET-03 · OSI и TCP/IP (Packet Lab).
-- NET-04 · Коммутация L2 (show vlan, trunk, mac, stp, ловушка allowed vlan add, Cisco IOS ↔ Eltex MES).
-- NET-05 · IP-адресация L3 (CIDR, подсети, VLSM, суммаризация, резерв при росте, RFC 1918, IPv6/SLAAC; §5.1–5.5).
-- NET-06 · TCP, UDP и QUIC (ss -ti, tcpdump).
+- NET-04 · Коммутация L2 (show vlan, trunk, mac, stp, ловушка allowed vlan add, Cisco IOS ↔ Eltex MES; боевые инциденты: пропало управление после смены VLAN порта; страховка перед удалённым изменением / rollback).
+- NET-05 · IP-адресация L3 (CIDR, подсети, VLSM, суммаризация, резерв при росте, RFC 1918, IPv6/SLAAC; §5.1–5.5; инцидент §5.5: есть fe80::, но SLAAC и шлюз не появились).
+- NET-06 · TCP, UDP и QUIC (ss -ti, tcpdump; инцидент: MTU — малый ping идёт, большие пакеты теряются).
 - SYS-02 · Сетевой стек Linux (новое: iproute2, VLSM, VLAN eth0.10, DNS, nftables/ufw, NAT MASQUERADE).
 
 #### 03 · Маршруты и сервисы
@@ -192,11 +192,11 @@
 - SYS-04 · Контейнеры и оркестрация (новое: namespaces/cgroups, Docker, docker-compose, мостик к K8s).
 - CLD-01 · Облачные сети (Cloud Lab).
 - AUT-01 · Автоматизация, Git и CI/CD (Code Lab + Linux Lab Трек 8).
-- OT-01 · Промышленные сети (MRP/HSR/PRP, PTP, Modbus TCP, IEC 62443).
+- OT-01 · Промышленные сети (кольца MRP/HSR/PRP, PTP IEEE 1588, Modbus TCP, модель Пердью IEC 62443; инцидент: MRP-кольцо разомкнуто; ориентир по вендорам SCALANCE / Moxa).
 
 #### Сквозные дисциплины
 - SEC-X · Безопасность (Port Security, DHCP Snooping, RBAC и кастомные привилегии 2–14, aaa new-model, TACACS+/RADIUS, RSA 2048+ / scrypt, Linux-харденинг: sudoers, sshd_config, UFW allow → enable, NGFW, IPsec/WireGuard, 802.1X, Zero Trust).
-- OPS-X · Диагностика и Observability (ping, tcpdump/Wireshark, journalctl, SNMP, NetFlow, gNMI, RCA).
+- OPS-X · Диагностика и Observability (ping, tcpdump/Wireshark, journalctl, SNMP, NetFlow, gNMI, RCA; инциденты: замена коммутатора; восстановление неизвестного тракта VLAN).
 
 ### Linux Lab: целевой план 15 → 42 сценария + Sandbox
 Сохранить текущие scenarioRef ID. Конвейер: спека + двухуровневые подсказки + ≥1 продовая ловушка → реализация → аудит.
@@ -207,12 +207,20 @@
 
 Примечание к численности: перечислены 9 + 8 + 11 = 28 ID, без Sandbox. При отсутствии пересечений с текущими 15 это 43, а не 42. Цель владельца 42 сохранена; сверить реестр и уточнить численность перед реализацией, не исключать сценарии самостоятельно.
 
-### Network CLI и механики учебника
-- Eltex MES: приёмка пилота 1.1, 2.1, 2.2 → поэтапное расширение треков без изменения адаптера cisco-ios/.
-- Мини-квиз «Порядок команд (1 → 2)»: ufw allow → enable, nginx -t → reload, vlan 20 → allowed vlan add 20.
+### Network CLI, мультивендорность и механики учебника
+Мультивендорность по этапам, строго ручной ввод без кнопок-подсказок:
+1. Приёмка пилота Eltex MES23xx/33xx (1.1, 2.1, 2.2), затем поэтапное расширение треков без изменения адаптера cisco-ios/.
+2. Multi-vendor Chain: сквозные сценарии проброса VLAN и диагностики через Cisco SW1 ↔ Eltex SW2, далее другие вендоры, для Senior-треков / Capstone.
+3. Следующие корпоративные профили после Eltex: Huawei и MikroTik; промышленные под OT-01: SCALANCE и Moxa. Честная маркировка до прогона на железе: «По руководству [версия]; на реальном железе не проверялось».
+
+Новые учебные и проверочные механики:
+- Пост-верификация через show: в выбранных сценариях Network CLI засчитывать этап после изменения конфигурации и повторной проверки результата командой show.
+- Мини-формат «Читать вывод · [Вендор]» и блок «Сравнить вендоры» в CLI-врезках учебника: Cisco IOS ↔ Eltex MES, далее Huawei / MikroTik / SCALANCE.
+- Мини-квиз «Порядок команд (1 → 2)»: ufw allow → enable, nginx -t → reload, vlan 20 → allowed vlan add 20, страховка reload in перед правкой транка.
 - Живая клиентская проверка SSH: R2 → ssh -l admin R1.
 
 ### Правила и критерии релиза
+- Канон консоли: строго ручной ввод (Tab / ↑ / ↓ / ? / help), никаких кнопок автоподстановки/«Выполнить» внутри тренажёра.
 - Ссылки в #practice только на реально принятые треки/лабы; остальное — «В разработке».
 - Релиз в apotet/netops только после завершения NET-05 §5.1–5.5, сквозной проверки #textbook ↔ #practice и явного GO владельца.
 - Обновление ROADMAP не является запуском реализации или разрешением на релиз.
