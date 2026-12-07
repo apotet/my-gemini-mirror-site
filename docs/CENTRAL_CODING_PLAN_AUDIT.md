@@ -183,3 +183,35 @@ In **Central Coding Plan audit** on `main`, the owner first runs that Issue with
 Only after the owner has separately approved a live request and confirmed current
 Coding Plan terms for CI, dispatch the **same** Issue once with `live=true` and
 `ci_terms_confirmed=true`. A reservation alone is not a model result.
+
+### NET-05 on request without the Actions UI
+
+The separate **NET-05 Coding Plan on request** workflow is for owner-authored
+open Issues whose titles start with `NET‑05: статическая переприёмка `.
+It only accepts new exact comments authored by the same verified account
+`apotet`, on trusted `main` and on the first run attempt. Never put credentials
+in an Issue or a comment.
+
+Use the same JSON format shown above. This route supports subsequent published
+commits in the **same public mirror only**. For every request set the complete
+commit SHA as both `ref` and `sha`, its exact `tree`, and its sole direct
+parent as `base`. `pr=0`, `paths=[]`, `evidence=diff-only` and the Coding Plan
+adapter are required. The runner verifies public ownership, commit ancestry on
+the mirror's published `main`, exact tree/parent, and limits the text patch to
+64 KiB. No target scripts run and full file text is never selected.
+
+1. Post `/central-net05 dry-run` to the approved Issue. No model key reaches
+   that step. The GitHub Actions bot posts a preflight marker with the sealed
+   digest and run link only after the checks.
+2. With separate approval for one live Coding Plan call and confirmation that
+   CI use is allowed, post exactly `/central-net05 run <snapshot SHA-256> confirm-ci-terms`.
+   The runner verifies the digest against a bot-authored dry-run marker in the
+   same Issue and reserves one attempt before the model call. It rejects edited
+   comments, manual reruns, untrusted markers and changed snapshots. Never open
+   replacement Issues to retry an uncertain call.
+3. Get the actual result from the run's `net05-issue-audit-*` artifact. A bot
+   marker and a reservation prove neither a live call nor a model answer.
+
+This leaves the original manual exact-commit workflow unchanged in scope.
+GitHub's existing connector can post these comments as the owner; no browser
+login or scheduled model calls are needed.

@@ -4,6 +4,9 @@ on:
     paths:
       - scripts/central_audit.py
       - tests/test_central_audit.py
+      - scripts/net05_issue_audit.py
+      - tests/test_net05_issue_audit.py
+      - .github/workflows/net05-issue-audit.yml
       - config/central-audit-repositories.json
       - .github/workflows/central-audit*.yml
 permissions:
@@ -17,4 +20,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Adversarial policy tests with no credentials or model access
-        run: python3 -m unittest discover -s tests -p test_central_audit.py -v
+        run: |
+          python3 -m unittest discover -s tests -p test_central_audit.py -v
+          python3 -m unittest discover -s tests -p test_net05_issue_audit.py -v

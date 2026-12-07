@@ -1,0 +1,47 @@
+name: NET-05 Coding Plan on request
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+concurrency:
+  group: opencode-coding-plan-single-project
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: >-
+      github.repository == 'apotet/my-gemini-mirror-site' &&
+      github.actor == 'apotet' && github.triggering_actor == 'apotet' &&
+      github.event.sender.id == 332418397 && github.event.comment.user.id == 332418397 &&
+      github.event.issue.user.id == 332418397 && !github.event.issue.pull_request &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      (github.event.comment.body == '/central-net05 dry-run' ||
+       startsWith(github.event.comment.body, '/central-net05 run '))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate owner command and prepare exact public diff
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/net05_issue_audit.py prepare
+      - name: Single approved GLM-5.4 Coding Plan call
+        if: steps.prepare.outputs.live == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZHIPU_API_KEY: ${{ secrets.ZAI_CODING_API_KEY }}
+        run: python3 scripts/net05_issue_audit.py run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: net05-issue-audit-${{ github.run_id }}
+          path: central-report/
+          if-no-files-found: ignore
+          retention-days: 7
