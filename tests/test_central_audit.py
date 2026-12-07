@@ -45,6 +45,45 @@ class HubTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             hub.parse_task(self.task, [])
 
+    def test_net05_exception_is_exact_and_never_grants_repository_scope(self):
+        spec = {**hub.NET05_DIFF_ONLY, 'task': 'Review these exact changed lines'}
+        parse = lambda spec, allowed=(): hub.parse_task({**self.task, 'body': self.body(spec)}, allowed)
+        self.assertEqual(parse(spec), spec)
+        for key, value in [('repository', 'apotet/netops-academy'), ('ref', 'refs/heads/main'),
+                           ('sha', 'a'*40), ('tree', 'b'*40), ('base', 'c'*40),
+                           ('pr', 1), ('pr', False), ('paths', ['assets']),
+                           ('adapter', 'kimi'), ('evidence', 'source')]:
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                parse({**spec, key: value}, [spec['repository'], 'apotet/netops-academy'])
+        legacy = {**self.spec, 'repository': spec['repository']}
+        with self.assertRaises(ValueError):
+            parse(legacy, [spec['repository']])
+        for key in ('ref', 'base', 'evidence'):
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                parse({k: v for k, v in spec.items() if k != key})
+        with self.assertRaises(ValueError):
+            hub.parse_task({'user': {'id': 1}, 'body': self.body(spec)}, [])
+
+    def test_net05_remote_requires_public_owner_and_exact_tree_and_parent(self):
+        spec = {**hub.NET05_DIFF_ONLY, 'task': 'Review these exact changed lines'}
+        repo_path = '/repos/' + spec['repository']
+        commit_path = repo_path + '/commits/' + spec['ref']
+        data = {
+            repo_path: {'full_name': spec['repository'], 'owner': {'id': hub.OWNER_ID}, 'private': False},
+            commit_path: {'sha': spec['sha'], 'commit': {'tree': {'sha': spec['tree']}},
+                          'parents': [{'sha': spec['base']}]},
+        }
+        hub.verify_remote(spec, data.__getitem__)
+        for endpoint, key, value in [(repo_path, 'private', True), (repo_path, 'owner', {'id': 1}),
+                                     (commit_path, 'sha', 'a'*40),
+                                     (commit_path, 'commit', {'tree': {'sha': 'b'*40}}),
+                                     (commit_path, 'parents', [{'sha': 'c'*40}]),
+                                     (commit_path, 'parents', [{'sha': spec['base']}, {'sha': 'd'*40}])]:
+            changed = copy.deepcopy(data)
+            changed[endpoint][key] = value
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                hub.verify_remote(spec, changed.__getitem__)
+
     def test_bad_task(self):
         for key, value in [('sha', 'main'), ('tree', ''), ('base', ''), ('ref', 'refs/heads/../main'),
                            ('pr', 5), ('paths', ['../secret']), ('paths', ['.env']), ('paths', []),
@@ -228,7 +267,7 @@ class HubTests(unittest.TestCase):
 class LifecycleTests(unittest.TestCase):
     @contextmanager
     def lifecycle(self, live='true', terms='true', executable=False, missing_key=False,
-                  fail_reservation=False, fail_model=False):
+                  fail_reservation=False, fail_model=False, diff_only=False):
         # Synthetic owner event is an offline fixture, never a real dispatch or gate bypass.
         # Both HTTP entry points are replaced; all credentials are canaries.
         with tempfile.TemporaryDirectory() as temp:
@@ -250,12 +289,23 @@ class LifecycleTests(unittest.TestCase):
                 script.chmod(0o755)
             git('add', '.')
             git('commit', '-qm', 'lifecycle fixture')
+            if diff_only:
+                code = fixture / 'src/code.txt'
+                code.write_text('UNCHANGED_CANARY\nold changed line\nTAIL_CANARY\n')
+                (fixture / 'src/untouched.txt').write_text('UNTOUCHED_FILE_CANARY\n')
+                git('add', '.')
+                git('commit', '-qm', 'diff-only base')
+                base = git('rev-parse', 'HEAD')
+                code.write_text('UNCHANGED_CANARY\nnew changed line\nTAIL_CANARY\n')
+                git('commit', '-qam', 'diff-only head')
             sha, tree = git('rev-parse', 'HEAD'), git('rev-parse', 'HEAD^{tree}')
             git('checkout', '--detach', sha)
             git('remote', 'add', 'origin', 'https://github.com/apotet/netops-academy.git')
             spec = dict(repository='apotet/netops-academy', ref='refs/pull/4/head',
                         sha=sha, tree=tree, pr=4, base=sha, paths=['src'],
                         adapter='zai-coding-plan', task='Offline lifecycle evidence only')
+            if diff_only:
+                spec.update(ref=sha, base=base, pr=0, paths=[], evidence='diff-only')
             task = {'user': {'id': hub.OWNER_ID},
                     'body': 'Central-Audit:\n```json\n' + json.dumps(spec) + '\n```'}
             (work / 'config').mkdir()
@@ -291,7 +341,8 @@ class LifecycleTests(unittest.TestCase):
                         return json_response(state.comments[-1])
                     return json_response(state.comments)
                 if '/commits/' in path:
-                    return json_response({'sha': sha, 'commit': {'tree': {'sha': tree}}})
+                    return json_response({'sha': sha, 'commit': {'tree': {'sha': tree}},
+                                          'parents': [{'sha': spec['base']}] if diff_only else []})
                 if '/pulls/' in path:
                     return json_response({'state': 'open',
                         'head': {'repo': {'full_name': spec['repository']}, 'sha': sha},
@@ -326,7 +377,9 @@ class LifecycleTests(unittest.TestCase):
             previous = Path.cwd()
             os.chdir(work)
             try:
-                with patch.dict(os.environ, env, clear=True), patch.object(hub, 'git', side_effect=checkout), \
+                fixture_allow = {k: v for k, v in spec.items() if k != 'task'} if diff_only else hub.NET05_DIFF_ONLY
+                with patch.dict(os.environ, env, clear=True), patch.object(hub, 'NET05_DIFF_ONLY', fixture_allow), \
+                     patch.object(hub, 'git', side_effect=checkout), \
                      patch.object(hub.urllib.request, 'urlopen', side_effect=github), \
                      patch.object(hub.urllib.request, 'build_opener', return_value=SimpleNamespace(open=model)):
                     yield state
@@ -356,6 +409,41 @@ class LifecycleTests(unittest.TestCase):
                 self.assertEqual(state.invoke('run'), 1)
                 self.assertEqual(len(state.sends), 1)
                 self.assertEqual(len(state.comments), 1)
+
+    def test_diff_only_full_lifecycle_sends_only_task_and_zero_context_patch(self):
+        with self.lifecycle(diff_only=True) as state:
+            self.assertEqual(state.invoke('prepare'), 0)
+            report = state.work / 'central-report'
+            self.assertEqual(json.loads((report / 'result.json').read_text()),
+                             {'status': 'dry_run', 'model_started': False})
+            bundle = hub.snapshot(state.spec, state.checkout)
+            self.assertEqual(bundle['files'], [{'path': 'src/code.txt'}])
+            self.assertEqual(state.sends, [])
+            self.assertEqual(state.comments, [])
+            self.assertEqual(state.invoke('run'), 0)
+            self.assertEqual(len(state.sends), 1)
+            payload = json.loads(state.sends[0].data)
+            evidence = json.loads(payload['messages'][1]['content'])
+            self.assertEqual(evidence, {'task': state.spec['task'], 'diff': bundle['diff']})
+            self.assertNotIn('tools', payload)
+            self.assertIn('diff --git a/src/code.txt b/src/code.txt', evidence['diff'])
+            self.assertIn('@@ -2 +2 @@\n-old changed line\n+new changed line', evidence['diff'])
+            for canary in ('UNCHANGED_CANARY', 'TAIL_CANARY', 'UNTOUCHED_FILE_CANARY', '4389bd3'):
+                self.assertNotIn(canary, state.sends[0].data.decode())
+            self.assertEqual(state.invoke('run'), 1)
+            self.assertEqual(len(state.sends), 1)
+
+    def test_diff_only_strips_git_hunk_heading_and_rejects_wrong_parent(self):
+        spec = {**hub.NET05_DIFF_ONLY, 'task': 'Review'}
+        with patch.object(hub, 'git', side_effect=[
+            f"{spec['sha']} {spec['base']}\n".encode(), b'test.py\0',
+            b'@@ -2 +2 @@ def UNCHANGED_CANARY():\n-old\n+new\n',
+        ]):
+            self.assertEqual(hub.diff_only(spec, Path('.'))['diff'], '@@ -2 +2 @@\n-old\n+new\n')
+        with patch.object(hub, 'git', return_value=spec['sha'].encode()) as git:
+            with self.assertRaises(ValueError):
+                hub.diff_only(spec, Path('.'))
+            self.assertEqual(git.call_count, 1)
 
     def test_false_and_truthy_impostors_never_reserve_or_send(self):
         for value in (False, 'false', 'True', 1, '1', 'yes', None):
