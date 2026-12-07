@@ -198,7 +198,10 @@ commit SHA as both `ref` and `sha`, its exact `tree`, and its sole direct
 parent as `base`. `pr=0`, `paths=[]`, `evidence=diff-only` and the Coding Plan
 adapter are required. The runner verifies public ownership, commit ancestry on
 the mirror's published `main`, exact tree/parent, and limits the text patch to
-64 KiB. No target scripts run and full file text is never selected.
+64 KiB. To avoid anonymous API limits on runners, the two exact public GitHub
+metadata GETs use the built-in GitHub token (no redirects). Git fetch stays
+anonymous, and no GitHub credential reaches the model. No target scripts run
+and full file text is never selected.
 
 1. Post `/central-net05 dry-run` to the approved Issue. No model key reaches
    that step. The GitHub Actions bot posts a preflight marker with the sealed
