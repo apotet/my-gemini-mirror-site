@@ -62,6 +62,26 @@ class ControllerTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 parse({**spec, key: value}, True)
 
+    def test_metadata_uses_builtin_token_for_exact_public_gets_only(self):
+        spec = dict(core.NET05_DIFF_ONLY, task='Review')
+        prefix = '/repos/' + spec['repository']
+
+        def verify(_spec, get):
+            get(prefix)
+            get(prefix + '/commits/' + spec['ref'])
+            for other in (prefix + '/issues', prefix + '/commits/' + '0'*40,
+                          '/repos/apotet/netops', 'https://other.test/'):
+                with self.assertRaises(ValueError):
+                    get(other)
+
+        with patch.object(core, 'verify_remote', side_effect=verify), patch.object(core, 'api') as api:
+            route.target_metadata(spec, 'builtin-gh-test-token')
+            self.assertEqual(api.call_count, 2)
+            for call in api.call_args_list:
+                self.assertEqual(call.kwargs, {'token': 'builtin-gh-test-token', 'no_redirect': True})
+            with self.assertRaises(ValueError):
+                route.target_metadata(spec, '')
+
     @staticmethod
     def block(spec):
         return 'Central-Audit:\n```json\n' + json.dumps(spec) + '\n```'
@@ -75,7 +95,7 @@ class ControllerTests(unittest.TestCase):
         comments, sent = [], []
         task = {**self.event(route.DRY)['issue'], 'body': self.block(spec)}
 
-        def api(path, token='', method='GET', body=None):
+        def api(path, token='', method='GET', body=None, **_kwargs):
             if path.endswith('/issues/648') and method == 'GET':
                 return task
             if '/comments' in path:
@@ -98,7 +118,7 @@ class ControllerTests(unittest.TestCase):
             exec_dir.mkdir()
             eventfile, output = root / 'event.json', root / 'output.txt'
             env = {**self.env, 'GITHUB_EVENT_PATH': str(eventfile),
-                   'RUNNER_TEMP': str(exec_dir), 'GITHUB_OUTPUT': str(output)}
+                   'RUNNER_TEMP': str(exec_dir), 'GITHUB_OUTPUT': str(output), 'GH_TOKEN': 'mock-git-token'}
             def invoke(command, phase, key=None):
                 eventfile.write_text(json.dumps(self.event(command)))
                 with patch.dict(os.environ, {**env, **({'ZHIPU_API_KEY': key} if key else {})}, clear=True), \

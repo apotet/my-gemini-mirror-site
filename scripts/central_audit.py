@@ -68,7 +68,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def api(path, token='', method='GET', body=None):
+def api(path, token='', method='GET', body=None, *, no_redirect=False):
     require(path.startswith('/repos/apotet/'), 'Invalid API destination')
     headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'apotet-audit-hub'}
     if token:
@@ -77,7 +77,8 @@ def api(path, token='', method='GET', body=None):
     request = urllib.request.Request('https://api.github.com' + path, data=data,
                                      headers=headers, method=method)
     # No retries, including ambiguous writes. Never print HTTP bodies or headers.
-    with urllib.request.urlopen(request, timeout=60) as response:
+    open_request = urllib.request.build_opener(NoRedirect()).open if no_redirect else urllib.request.urlopen
+    with open_request(request, timeout=60) as response:
         return json.load(response)
 
 

@@ -57,6 +57,21 @@ def approved_preflight(host, comments_path, digest):
         page += 1
 
 
+def target_metadata(spec, token):
+    """Authenticate only the two public read-only metadata GETs on GitHub."""
+    core.require(bool(token), 'Missing built-in GitHub token')
+    prefix = '/repos/' + core.NET05_DIFF_ONLY['repository']
+    ref = spec['ref']
+    core.require(isinstance(ref, str) and core.SHA.fullmatch(ref), 'Invalid metadata ref')
+    commit = prefix + '/commits/' + ref
+
+    def get(path):
+        core.require(path in (prefix, commit), 'Invalid target metadata endpoint')
+        return core.api(path, token=token, no_redirect=True)
+
+    return core.verify_remote(spec, get)
+
+
 def digest_for(bundle):
     return hashlib.sha256(json.dumps(bundle, sort_keys=True).encode()).hexdigest()
 
@@ -80,7 +95,7 @@ def main():
                  spec.get('evidence') == 'diff-only' and len(spec['task']) <= 4000,
                  'Public NET-05 mirror, diff only and a bounded task required')
     core.STAGE = 'target_verify'
-    core.verify_remote(spec, core.api)
+    target_metadata(spec, os.environ.get('GH_TOKEN', ''))
     report = Path('central-report')
     report.mkdir(exist_ok=True)
     repo = Path(os.environ['RUNNER_TEMP']) / 'net05-target'
