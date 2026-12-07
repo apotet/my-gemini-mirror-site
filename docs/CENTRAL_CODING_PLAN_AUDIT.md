@@ -142,3 +142,44 @@ reports no bindings), the workflow is not activated on trusted main, and direct 
 from this environment cannot reach GitHub. The connector permits source inspection and PR
 creation, but offers no callable workflow-dispatch tool. Do not claim a GLM verdict or close
 #618 until the owner activates the reviewed hub and the one authorized run has an artifact.
+
+## NET-05 one-commit diff-only exception
+
+This is **not** a repository-wide allowlist entry. Only the exact public mirror commit,
+its sole parent and its exact tree below are admitted. An immutable commit SHA is the
+ref; `pr: 0` rejects PR use, and the empty `paths` array disables source-file selection.
+No legacy full-source request can target this repository. A different ref, SHA, tree,
+parent, adapter, or evidence mode is rejected before a model call.
+
+The request contains the fixed read-only audit instruction and **only** the task and
+a zero-context, two-commit unified patch as user evidence. Filenames and old/new
+hunk ranges are retained; Git's optional unchanged hunk headings are stripped.
+The checkout, path list and sealed digest are checked locally, not sent to the model.
+No target code is executed. The existing owner-only dispatch, dry-run, revalidation,
+single-attempt reservation per owner Issue, no retry, and no fallback still apply.
+
+After separate approval and merge of this change, the owner may create **one** new
+hub Issue with this block. Do not create alternate Issues to repeat an attempt.
+
+Central-Audit:
+```json
+{
+  "repository": "apotet/netops-academy-mirror",
+  "ref": "fccdcc9b9b7fba5c67be43352da34c66adc5182d",
+  "sha": "fccdcc9b9b7fba5c67be43352da34c66adc5182d",
+  "tree": "e62b527121a9b0ffea6b61ea83b22bd92c1bf56e",
+  "base": "cd437cb18412803ad603d37342056cd6c00079a3",
+  "pr": 0,
+  "paths": [],
+  "adapter": "zai-coding-plan",
+  "evidence": "diff-only",
+  "task": "Статическая переприёмка NET-05. Проверь только изменённые строки: (1) § 5.1 — подпись MAC при прямой отправке и через шлюз; /24 → /26 меняется у отправителя .14, назначение .70 не меняется; (2) § 5.1 — объяснение strict uRPF и интерфейса обратного пути; (3) возврат IP Lab IPv6 в § 5.5 сохраняет режим и тему; (4) возврат Linux Lab 5.3 в § 5.4 открывает нужный параграф и сохраняет режим и тему. Для каждого пункта PASS / FIX / НЕ ПРОВЕРЕНО, файл и строка. За пределами diff не додумывай. Никакого редактирования, запуска кода, мержа, деплоя или браузерного теста."
+}
+```
+
+In **Central Coding Plan audit** on `main`, the owner first runs that Issue with
+`live=false`. Check `identity.json`, the sealed snapshot metadata and
+`result.json` = `dry_run`, `model_started=false`. Check that no attempt is reserved.
+Only after the owner has separately approved a live request and confirmed current
+Coding Plan terms for CI, dispatch the **same** Issue once with `live=true` and
+`ci_terms_confirmed=true`. A reservation alone is not a model result.
