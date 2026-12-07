@@ -113,7 +113,7 @@ def seal_checkout(repo):
         path.chmod(path.stat().st_mode & ~0o222)
 
 
-def parse_task(task, allowed):
+def parse_task(task, allowed, *, reusable_mirror=False):
     require(not task.get('pull_request') and task.get('user', {}).get('id') == OWNER_ID,
             'Owner-authored Issue required')
     blocks = re.findall(r'^Central-Audit:\n```json\n(.*?)\n```$', task.get('body', ''), re.M | re.S)
@@ -127,9 +127,17 @@ def parse_task(task, allowed):
     spec = json.loads(blocks[0], object_pairs_hook=unique)
     require(type(spec) is dict, 'Expected Central-Audit object')
     if 'evidence' in spec or spec.get('repository') == NET05_DIFF_ONLY['repository']:
-        require(set(spec) == set(NET05_DIFF_ONLY) | {'task'} and
-                all(type(spec[k]) is type(v) and spec[k] == v for k, v in NET05_DIFF_ONLY.items()),
-                'Only the exact reviewed NET-05 diff-only target is allowed')
+        pinned = NET05_DIFF_ONLY
+        if reusable_mirror:
+            for key in ('ref', 'sha', 'tree', 'base'):
+                value = spec.get(key)
+                require(isinstance(value, str) and SHA.fullmatch(value), 'Exact SHA/ref/tree/base required')
+            require(spec['ref'] == spec['sha'] and spec['base'] != spec['sha'],
+                    'Ref must equal the commit SHA and differ from the base')
+            pinned = {**pinned, **{key: spec[key] for key in ('ref', 'sha', 'tree', 'base')}}
+        require(set(spec) == set(pinned) | {'task'} and
+                all(type(spec[k]) is type(v) and spec[k] == v for k, v in pinned.items()),
+                'Only the reviewed NET-05 diff-only target is allowed')
         require(isinstance(spec['task'], str) and 0 < len(spec['task']) <= 12000, 'Invalid task')
         return spec
     require(set(spec) == {'repository', 'ref', 'sha', 'tree', 'pr', 'base', 'paths', 'task', 'adapter'},

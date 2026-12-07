@@ -1,0 +1,142 @@
+"""Owner-requested NET-05 checks. An owner comment authorizes at most one model call."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+
+import central_audit as core
+
+TITLE = 'NET‑05: статическая переприёмка '
+DRY = '/central-net05 dry-run'
+LIVE = re.compile(r'/central-net05 run ([a-f0-9]{64}) confirm-ci-terms')
+MAX_PATCH = 64 * 1024
+
+
+def owner(user):
+    return user.get('login') == 'apotet' and user.get('id') == core.OWNER_ID and user.get('type') == 'User'
+
+
+def event_request(event, env):
+    issue, comment = event.get('issue', {}), event.get('comment', {})
+    core.require(env.get('GITHUB_REPOSITORY') == core.HOST and
+                 env.get('GITHUB_EVENT_NAME') == 'issue_comment' and
+                 env.get('GITHUB_REF') == 'refs/heads/main' and
+                 env.get('GITHUB_ACTOR') == env.get('GITHUB_TRIGGERING_ACTOR') == 'apotet' and
+                 env.get('GITHUB_RUN_ATTEMPT') == '1' and event.get('action') == 'created' and
+                 owner(event.get('sender', {})) and owner(comment.get('user', {})) and
+                 owner(issue.get('user', {})) and issue.get('state') == 'open' and
+                 not issue.get('pull_request') and issue.get('title', '').startswith(TITLE),
+                 'Owner-only comment on an open NET-05 task required')
+    number = issue.get('number')
+    core.require(type(number) is int and number > 0, 'Invalid Issue number')
+    body = comment.get('body', '')
+    if body == DRY:
+        return number, None
+    match = LIVE.fullmatch(body)
+    core.require(match, 'Unrecognized command; no model call')
+    return number, match.group(1)
+
+
+def marker(digest):
+    return f'<!-- net05-diff-preflight-v1:{digest} -->'
+
+
+def approved_preflight(host, comments_path, digest):
+    page = 1
+    while True:
+        comments = host(comments_path + f'?per_page=100&page={page}')
+        for comment in comments:
+            user = comment.get('user', {})
+            if (user.get('type') == 'Bot' and user.get('login') == 'github-actions[bot]' and
+                    comment.get('body', '').split('\n', 1)[0] == marker(digest)):
+                return True
+        if len(comments) < 100:
+            return False
+        page += 1
+
+
+def digest_for(bundle):
+    return hashlib.sha256(json.dumps(bundle, sort_keys=True).encode()).hexdigest()
+
+
+def main():
+    core.STAGE, core.MODEL_MAY_HAVE_STARTED = 'owner_authorization', False
+    parser = argparse.ArgumentParser()
+    parser.add_argument('mode', choices=('prepare', 'run'))
+    mode = parser.parse_args().mode
+    event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+    number, expected = event_request(event, os.environ)
+    host = lambda path, **kw: core.api(path, os.environ.get('GH_TOKEN', ''), **kw)
+    issue_path = f'/repos/{core.HOST}/issues/{number}'
+    comments_path = issue_path + '/comments'
+    core.STAGE = 'task_fetch'
+    task = host(issue_path)
+    core.require(task.get('state') == 'open' and owner(task.get('user', {})) and
+                 task.get('title', '').startswith(TITLE), 'Issue authorization changed')
+    spec = core.parse_task(task, [], reusable_mirror=True)
+    core.require(spec.get('repository') == core.NET05_DIFF_ONLY['repository'] and
+                 spec.get('evidence') == 'diff-only' and len(spec['task']) <= 4000,
+                 'Public NET-05 mirror, diff only and a bounded task required')
+    core.STAGE = 'target_verify'
+    core.verify_remote(spec, core.api)
+    report = Path('central-report')
+    report.mkdir(exist_ok=True)
+    repo = Path(os.environ['RUNNER_TEMP']) / 'net05-target'
+    if mode == 'prepare':
+        core.STAGE = 'checkout'
+        repo.mkdir()
+        core.git(repo, 'init', '--quiet')
+        core.git(repo, 'remote', 'add', 'origin', f"https://github.com/{spec['repository']}.git")
+        core.git(repo, 'fetch', '--quiet', '--no-tags', 'origin',
+                 'refs/heads/main:refs/remotes/origin/main')
+        core.git(repo, 'merge-base', '--is-ancestor', spec['sha'], 'refs/remotes/origin/main')
+        core.git(repo, 'checkout', '--quiet', '--detach', spec['sha'])
+    core.STAGE = 'snapshot'
+    bundle = core.snapshot(spec, repo)
+    core.require(len(bundle['diff'].encode()) <= MAX_PATCH, 'Diff exceeds 64 KiB')
+    digest = digest_for(bundle)
+    identity = {k: spec[k] for k in ('repository', 'ref', 'sha', 'tree', 'base', 'evidence')}
+    (report / 'identity.json').write_text(json.dumps(identity, indent=2) + '\n')
+    (report / 'snapshot.json').write_text(json.dumps({'sha256': digest, 'files': [f['path'] for f in bundle['files']]}))
+    result = report / 'result.json'
+    run_url = f"https://github.com/{core.HOST}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    if mode == 'prepare':
+        core.STAGE = 'seal_checkout'
+        core.seal_checkout(repo)
+        if expected is None:
+            core.STAGE = 'dry_run_attestation'
+            if not approved_preflight(host, comments_path, digest):
+                host(comments_path, method='POST', body={'body': marker(digest) + '\n'
+                     f'Dry-run passed; model not called. {spec["sha"]} · {run_url}'})
+            result.write_text(json.dumps({'status': 'dry_run', 'model_started': False}))
+        else:
+            core.STAGE = 'prior_preflight'
+            core.require(expected == digest and approved_preflight(host, comments_path, digest),
+                         'Matching completed dry-run required; no model call')
+            with Path(os.environ['GITHUB_OUTPUT']).open('a') as output:
+                output.write('live=true\n')
+        return
+    core.STAGE = 'prior_preflight'
+    core.require(expected is not None and expected == digest and approved_preflight(host, comments_path, digest),
+                 'Matching completed dry-run required; no model call')
+    core.STAGE = 'reservation'
+    core.reserve(host, number, run_url)
+    result.write_text(json.dumps({'status': 'interrupted', 'model_started': 'unknown',
+                                  'note': 'Reserved; uncertain outcome; never retry.'}))
+    response = core.model_request(bundle, os.environ.get('ZHIPU_API_KEY', ''))
+    core.STAGE = 'result_write'
+    result.write_text(json.dumps(response, ensure_ascii=False, indent=2) + '\n')
+    core.require(response['status'] == 'completed', 'Incomplete audit; inspect report; no retry')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as exc:
+        try:
+            core.record_failure(exc)
+        except Exception:
+            pass
+        raise SystemExit('UNVERIFIED: NET-05 audit stopped at ' + core.STAGE + '; no automatic retry.')
