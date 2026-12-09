@@ -49,7 +49,35 @@ MIXED_LAB_FILES = {
     'src/labs-workbench/engines/eltexPilotScenarios.ts',
 }
 
+# One scoped source revision for the mixed CST lab.
+STP_LAB_ISSUE = 655
+STP_LAB_TARGET = {
+    'ref': '67157387b1a84d01ccf0192dfb87812a29344cc2',
+    'sha': '67157387b1a84d01ccf0192dfb87812a29344cc2',
+    'tree': 'e0f65895bfa611d59cc33a45b042b0095556242d',
+    'base': '41d75ac94f101fbfd1fb580e297455662e0e009f',
+}
+STP_LAB_FILES = {
+    'scripts/cli-audit-hardening.test.mjs',
+    'scripts/cli-mixed-stp-failover.test.mjs',
+    'scripts/cli-mixed-vlan-diagnostics.test.mjs',
+    'src/cli-lab/engine/GoalEvaluator.ts',
+    'src/cli-lab/engine/types.ts',
+    'src/cli-lab/scenarios/cisco-eltex-stp-failover.ts',
+    'src/cli-lab/vendors/eltex-mes/index.ts',
+    'src/labs-workbench/LabsStudioApp.tsx',
+    'src/labs-workbench/components/MinimalCliPilotWorkspace.tsx',
+    'src/labs-workbench/components/NetworkCliWorkbench.tsx',
+    'src/labs-workbench/engines/ciscoBridge.ts',
+    'src/labs-workbench/engines/ciscoDynamicHints.ts',
+}
+
 def authorized_target_branch(number, spec):
+    if number == STP_LAB_ISSUE or spec['sha'] == STP_LAB_TARGET['sha']:
+        core.require(number == STP_LAB_ISSUE and all(spec[key] == value
+                     for key, value in STP_LAB_TARGET.items()),
+                     'Mixed STP lab must match its one reviewed revision and direct parent')
+        return CLI_LAB_BRANCH
     if number == MIXED_LAB_ISSUE or spec['sha'] == MIXED_LAB_TARGET['sha']:
         core.require(number == MIXED_LAB_ISSUE and all(spec[key] == value
                      for key, value in MIXED_LAB_TARGET.items()),
@@ -66,7 +94,10 @@ def authorized_target_branch(number, spec):
 
 def verify_cli_lab_scope(branch, bundle):
     if branch == CLI_LAB_BRANCH:
-        target_files = MIXED_LAB_FILES if bundle['identity']['sha'] == MIXED_LAB_TARGET['sha'] else CLI_LAB_FILES
+        target_files = {
+            MIXED_LAB_TARGET['sha']: MIXED_LAB_FILES,
+            STP_LAB_TARGET['sha']: STP_LAB_FILES,
+        }.get(bundle['identity']['sha'], CLI_LAB_FILES)
         core.require({entry['path'] for entry in bundle['files']} == target_files,
                      'CLI Lab changed paths must match the reviewed scope')
 
