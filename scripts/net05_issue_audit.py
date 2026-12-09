@@ -72,7 +72,36 @@ STP_LAB_FILES = {
     'src/labs-workbench/engines/ciscoDynamicHints.ts',
 }
 
+# One scoped source revision for the mixed LACP lab.
+LACP_LAB_ISSUE = 656
+LACP_LAB_TARGET = {
+    'ref': '8b62af03328608efac97dfb454cfb8425153a84f',
+    'sha': '8b62af03328608efac97dfb454cfb8425153a84f',
+    'tree': '75c4e578030aa0b457f2d0428106128f62b14cf4',
+    'base': '67157387b1a84d01ccf0192dfb87812a29344cc2',
+}
+LACP_LAB_FILES = {
+    'scripts/cli-audit-hardening.test.mjs',
+    'scripts/cli-mixed-lacp.test.mjs',
+    'src/cli-lab/engine/GoalEvaluator.ts',
+    'src/cli-lab/engine/Lacp.ts',
+    'src/cli-lab/engine/OperationalState.ts',
+    'src/cli-lab/engine/SpanningTree.ts',
+    'src/cli-lab/engine/types.ts',
+    'src/cli-lab/scenarios/cisco-eltex-lacp.ts',
+    'src/cli-lab/vendors/cisco-ios/enterpriseCommands.ts',
+    'src/cli-lab/vendors/eltex-mes/index.ts',
+    'src/labs-workbench/components/TopologyCanvas.tsx',
+    'src/labs-workbench/engines/ciscoBridge.ts',
+    'src/labs-workbench/engines/ciscoDynamicHints.ts',
+}
+
 def authorized_target_branch(number, spec):
+    if number == LACP_LAB_ISSUE or spec['sha'] == LACP_LAB_TARGET['sha']:
+        core.require(number == LACP_LAB_ISSUE and all(spec[key] == value
+                     for key, value in LACP_LAB_TARGET.items()),
+                     'Mixed LACP lab must match its one reviewed revision and direct parent')
+        return CLI_LAB_BRANCH
     if number == STP_LAB_ISSUE or spec['sha'] == STP_LAB_TARGET['sha']:
         core.require(number == STP_LAB_ISSUE and all(spec[key] == value
                      for key, value in STP_LAB_TARGET.items()),
@@ -97,6 +126,7 @@ def verify_cli_lab_scope(branch, bundle):
         target_files = {
             MIXED_LAB_TARGET['sha']: MIXED_LAB_FILES,
             STP_LAB_TARGET['sha']: STP_LAB_FILES,
+            LACP_LAB_TARGET['sha']: LACP_LAB_FILES,
         }.get(bundle['identity']['sha'], CLI_LAB_FILES)
         core.require({entry['path'] for entry in bundle['files']} == target_files,
                      'CLI Lab changed paths must match the reviewed scope')
