@@ -96,7 +96,32 @@ LACP_LAB_FILES = {
     'src/labs-workbench/engines/ciscoDynamicHints.ts',
 }
 
+# Exactly one pinned Sandbox release; no branch-wide approval.
+SANDBOX_LAB_ISSUE = 657
+SANDBOX_LAB_TARGET = {
+    'ref': '623ce6e611f6a4c60746bfbd4a3a820241ac37f0',
+    'sha': '623ce6e611f6a4c60746bfbd4a3a820241ac37f0',
+    'tree': 'da7d18fa0f774ab7ef0a65a1cda83360217353a5',
+    'base': 'f37469671403d9b0bb32cd138e25b4ecda33a598',
+}
+SANDBOX_LAB_FILES = {
+    'scripts/linux-lab-sandbox.test.mjs',
+    'src/labs-workbench/LabsStudioApp.tsx',
+    'src/labs-workbench/components/LinuxLabWorkbench.tsx',
+    'src/labs-workbench/components/LinuxSandboxWorkbench.tsx',
+    'src/labs-workbench/components/MinimalLinuxLabWorkspace.tsx',
+    'src/labs-workbench/components/PracticeHubGrid.tsx',
+    'src/labs-workbench/components/TopologyCanvas.tsx',
+    'src/labs-workbench/engines/linuxSandbox.ts',
+}
+
+
 def authorized_target_branch(number, spec):
+    if number == SANDBOX_LAB_ISSUE or spec['sha'] == SANDBOX_LAB_TARGET['sha']:
+        core.require(number == SANDBOX_LAB_ISSUE and all(spec[key] == value
+                     for key, value in SANDBOX_LAB_TARGET.items()),
+                     'Linux Sandbox audit must match its pinned release and direct parent')
+        return CLI_LAB_BRANCH
     if number == LACP_LAB_ISSUE or spec['sha'] == LACP_LAB_TARGET['sha']:
         core.require(number == LACP_LAB_ISSUE and all(spec[key] == value
                      for key, value in LACP_LAB_TARGET.items()),
@@ -127,6 +152,7 @@ def verify_cli_lab_scope(branch, bundle):
             MIXED_LAB_TARGET['sha']: MIXED_LAB_FILES,
             STP_LAB_TARGET['sha']: STP_LAB_FILES,
             LACP_LAB_TARGET['sha']: LACP_LAB_FILES,
+            SANDBOX_LAB_TARGET['sha']: SANDBOX_LAB_FILES,
         }.get(bundle['identity']['sha'], CLI_LAB_FILES)
         core.require({entry['path'] for entry in bundle['files']} == target_files,
                      'CLI Lab changed paths must match the reviewed scope')
