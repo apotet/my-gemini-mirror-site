@@ -28,7 +28,33 @@ CLI_LAB_FILES = {
 }
 
 
+# Separately pinned public mixed-vendor lab; no new branch-wide permission.
+MIXED_LAB_ISSUE = 654
+MIXED_LAB_TARGET = {
+    'ref': '64880e34fcad8dc2e7ba24037fd3a3e0792980c4',
+    'sha': '64880e34fcad8dc2e7ba24037fd3a3e0792980c4',
+    'tree': '0a3416540211db43415dec612ea1aaea9fed4135',
+    'base': 'a32368a15fc3b3e51c496e462a0a5fc01dc5784b',
+}
+MIXED_LAB_FILES = {
+    'scripts/cli-audit-hardening.test.mjs',
+    'scripts/cli-mixed-vlan-diagnostics.test.mjs',
+    'src/cli-lab/engine/LabEngine.ts',
+    'src/cli-lab/engine/types.ts',
+    'src/cli-lab/scenarios/cisco-eltex-vlan-diagnostics.ts',
+    'src/cli-lab/vendors/eltex-mes/index.ts',
+    'src/labs-workbench/LabsStudioApp.tsx',
+    'src/labs-workbench/components/NetworkCliWorkbench.tsx',
+    'src/labs-workbench/engines/ciscoBridge.ts',
+    'src/labs-workbench/engines/eltexPilotScenarios.ts',
+}
+
 def authorized_target_branch(number, spec):
+    if number == MIXED_LAB_ISSUE or spec['sha'] == MIXED_LAB_TARGET['sha']:
+        core.require(number == MIXED_LAB_ISSUE and all(spec[key] == value
+                     for key, value in MIXED_LAB_TARGET.items()),
+                     'Mixed CLI Lab issue must match its one reviewed commit and direct parent')
+        return CLI_LAB_BRANCH
     cli_target = spec['sha'] == CLI_LAB_TARGET['sha']
     if number == CLI_LAB_ISSUE or cli_target:
         core.require(number == CLI_LAB_ISSUE and all(spec[key] == value
@@ -40,7 +66,8 @@ def authorized_target_branch(number, spec):
 
 def verify_cli_lab_scope(branch, bundle):
     if branch == CLI_LAB_BRANCH:
-        core.require({entry['path'] for entry in bundle['files']} == CLI_LAB_FILES,
+        target_files = MIXED_LAB_FILES if bundle['identity']['sha'] == MIXED_LAB_TARGET['sha'] else CLI_LAB_FILES
+        core.require({entry['path'] for entry in bundle['files']} == target_files,
                      'CLI Lab changed paths must match the reviewed scope')
 
 
