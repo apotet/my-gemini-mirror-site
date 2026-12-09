@@ -13,6 +13,36 @@ DRY = '/central-net05 dry-run'
 LIVE = re.compile(r'/central-net05 run ([a-f0-9]{64}) confirm-ci-terms')
 MAX_PATCH = 64 * 1024
 
+# Scoped exception for the existing CLI Lab audit; this does not allow arbitrary source refs.
+CLI_LAB_ISSUE = 653
+CLI_LAB_BRANCH = 'refs/heads/gennady-labs-src'
+CLI_LAB_TARGET = {
+    'ref': 'd58a8a1d1b7dbd8042393ec02d6d321440d43657',
+    'sha': 'd58a8a1d1b7dbd8042393ec02d6d321440d43657',
+    'tree': 'fde1d80b8191b557ae17ec10f99e797aaee4095a',
+    'base': 'd526a3197a68c087496d0d66283a252250ed127e',
+}
+CLI_LAB_FILES = {
+    'src/cli-lab/scenarios/cisco-vlan-access.ts',
+    'src/labs-workbench/components/MinimalCliPilotWorkspace.tsx',
+}
+
+
+def authorized_target_branch(number, spec):
+    cli_target = spec['sha'] == CLI_LAB_TARGET['sha']
+    if number == CLI_LAB_ISSUE or cli_target:
+        core.require(number == CLI_LAB_ISSUE and all(spec[key] == value
+                     for key, value in CLI_LAB_TARGET.items()),
+                     'CLI Lab issue must match its one reviewed commit and direct parent')
+        return CLI_LAB_BRANCH
+    return 'refs/heads/main'
+
+
+def verify_cli_lab_scope(branch, bundle):
+    if branch == CLI_LAB_BRANCH:
+        core.require({entry['path'] for entry in bundle['files']} == CLI_LAB_FILES,
+                     'CLI Lab changed paths must match the reviewed scope')
+
 
 def owner(user):
     return user.get('login') == 'apotet' and user.get('id') == core.OWNER_ID and user.get('type') == 'User'
@@ -94,6 +124,7 @@ def main():
     core.require(spec.get('repository') == core.NET05_DIFF_ONLY['repository'] and
                  spec.get('evidence') == 'diff-only' and len(spec['task']) <= 4000,
                  'Public NET-05 mirror, diff only and a bounded task required')
+    branch = authorized_target_branch(number, spec)
     core.STAGE = 'target_verify'
     target_metadata(spec, os.environ.get('GH_TOKEN', ''))
     report = Path('central-report')
@@ -104,12 +135,13 @@ def main():
         repo.mkdir()
         core.git(repo, 'init', '--quiet')
         core.git(repo, 'remote', 'add', 'origin', f"https://github.com/{spec['repository']}.git")
-        core.git(repo, 'fetch', '--quiet', '--no-tags', 'origin',
-                 'refs/heads/main:refs/remotes/origin/main')
-        core.git(repo, 'merge-base', '--is-ancestor', spec['sha'], 'refs/remotes/origin/main')
+        remote_branch = 'refs/remotes/origin/' + branch.removeprefix('refs/heads/')
+        core.git(repo, 'fetch', '--quiet', '--no-tags', 'origin', f'{branch}:{remote_branch}')
+        core.git(repo, 'merge-base', '--is-ancestor', spec['sha'], remote_branch)
         core.git(repo, 'checkout', '--quiet', '--detach', spec['sha'])
     core.STAGE = 'snapshot'
     bundle = core.snapshot(spec, repo)
+    verify_cli_lab_scope(branch, bundle)
     core.require(len(bundle['diff'].encode()) <= MAX_PATCH, 'Diff exceeds 64 KiB')
     digest = digest_for(bundle)
     identity = {k: spec[k] for k in ('repository', 'ref', 'sha', 'tree', 'base', 'evidence')}
